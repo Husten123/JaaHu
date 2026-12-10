@@ -270,9 +270,21 @@ fun SettingsDialog(state: AppState) {
             state.showAddAccount = true
         }
 
+        if (state.platform.supportsUpdates) {
+            Text("Updates", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = j.text)
+            Text(
+                "JaaHu sucht beim Start und alle 6 Stunden selbst nach einer neuen Version.",
+                fontSize = 13.sp, color = j.muted,
+            )
+            SoftButton("Jetzt nach Updates suchen", modifier = Modifier.fillMaxWidth(), height = 40.dp) {
+                state.showSettings = false
+                state.checkUpdates(manual = true)
+            }
+        }
+
         Spacer(Modifier.height(4.dp))
         Text(
-            "JaaHu 0.1.0 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
+            "JaaHu 0.1.1 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
             fontSize = 12.sp, color = j.muted,
         )
     }

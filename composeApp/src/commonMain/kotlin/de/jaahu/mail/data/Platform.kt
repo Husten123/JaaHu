@@ -36,12 +36,26 @@ interface Storage {
     fun setSecret(key: String, value: String?)
 }
 
+/** Ergebnis der Update-Prüfung (nur PC-Version). */
+sealed interface UpdateResult {
+    data class Available(val buildDate: String) : UpdateResult
+    data object UpToDate : UpdateResult
+    data object NotSupported : UpdateResult
+    data class Failed(val message: String) : UpdateResult
+}
+
 interface Platform {
     val mail: MailService
     val storage: Storage
     val canOpenFiles: Boolean
     suspend fun saveFile(name: String, bytes: ByteArray): SavedFile
     fun openFile(path: String)
+
+    /** true, wenn diese Version sich selbst aktualisieren kann. */
+    val supportsUpdates: Boolean get() = false
+    suspend fun checkForUpdate(): UpdateResult = UpdateResult.NotSupported
+    /** Startet das Update und beendet die App; sie wird danach neu gestartet. */
+    fun startUpdate() {}
 }
 
 expect fun formatListDate(millis: Long): String

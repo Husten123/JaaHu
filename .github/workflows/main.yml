@@ -27,16 +27,17 @@ jobs:
         run: |
           mkdir -p paket
           cp -r composeApp/build/compose/binaries/main/app/JaaHu paket/JaaHu
-          cp linux/install-bazzite.sh paket/
+          cp linux/install-bazzite.sh linux/jaahu-update.sh paket/
+          chmod +x paket/*.sh paket/JaaHu/bin/*
           cp composeApp/icons/jaahu.png paket/
-          tar czf JaaHu-linux-0.1.0.tar.gz -C paket .
+          tar czf JaaHu-linux.tar.gz -C paket .
 
       - uses: actions/upload-artifact@v4
         with:
-          name: JaaHu-Android-0.1.0
+          name: JaaHu-Android
           path: composeApp/build/outputs/apk/release/*.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: JaaHu-Linux-0.1.0
-          path: JaaHu-linux-0.1.0.tar.gz
+          name: JaaHu-Linux
+          path: JaaHu-linux.tar.gz

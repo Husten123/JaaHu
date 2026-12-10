@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Forward
 import androidx.compose.material.icons.outlined.Mail
@@ -66,6 +67,7 @@ fun DesktopLayout(state: AppState) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         TabBar(state)
+        UpdateBanner(state)
         Toolbar(state)
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Rail(state)
@@ -92,6 +94,33 @@ fun DesktopLayout(state: AppState) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun UpdateBanner(state: AppState) {
+    val j = LocalJ.current
+    val date = state.updateDate ?: return
+    if (state.updateDismissed) return
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(j.card)
+            .padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Icons.Outlined.Download, contentDescription = null, tint = j.accentText, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Neue JaaHu-Version verfügbar", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = j.text)
+            Text("Bau vom $date · JaaHu startet nach dem Update automatisch neu", fontSize = 12.sp, color = j.muted)
+        }
+        SoftButton("Später", height = 34.dp) { state.updateDismissed = true }
+        AccentButton(
+            if (state.updateStarting) "Wird gestartet …" else "Jetzt aktualisieren",
+            busy = state.updateStarting, height = 34.dp,
+        ) { state.installUpdate() }
     }
 }
 

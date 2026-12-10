@@ -5,6 +5,7 @@ import de.jaahu.mail.data.JakartaMailService
 import de.jaahu.mail.data.MailService
 import de.jaahu.mail.data.Platform
 import de.jaahu.mail.data.Storage
+import de.jaahu.mail.data.UpdateResult
 import de.jaahu.mail.data.safeFileName
 import de.jaahu.mail.data.uniqueFile
 import de.jaahu.mail.model.SavedFile
@@ -50,6 +51,14 @@ class DesktopPlatform : Platform {
         file.writeBytes(bytes)
         SavedFile(file.absolutePath, "Gespeichert: ${file.absolutePath}")
     }
+
+    private val updater = DesktopUpdater()
+
+    override val supportsUpdates: Boolean get() = updater.supported
+
+    override suspend fun checkForUpdate(): UpdateResult = withContext(Dispatchers.IO) { updater.check() }
+
+    override fun startUpdate() = updater.start()
 
     override fun openFile(path: String) {
         val ok = runCatching { ProcessBuilder("xdg-open", path).start() }.isSuccess

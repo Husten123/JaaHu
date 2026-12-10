@@ -1,4 +1,4 @@
-# JaaHu 0.1.0
+# JaaHu 0.1.1
 
 Eigenes E-Mail-Programm im Unified-Look für **Linux (Bazzite)** und **Android**, aus einem gemeinsamen Kotlin-Projekt (Compose Multiplatform).
 
@@ -74,6 +74,14 @@ Server (automatisch): `imap.gmail.com:993` und `smtp.gmail.com:465`.
 **Infomaniak:** volle E-Mail-Adresse plus das Passwort der Adresse bzw. ein im Infomaniak-Kundenbereich erzeugtes Passwort für Mail-Apps.
 Server (automatisch): `mail.infomaniak.com`, IMAP 993 (SSL), SMTP 587 (STARTTLS).
 
+## Updates
+
+**PC (Bazzite):** JaaHu sucht beim Start und danach alle 6 Stunden selbst nach einer neuen Version. Gibt es eine, erscheint oben ein Hinweis mit **„Jetzt aktualisieren“**. JaaHu schließt sich, installiert das Update und startet von selbst neu. Unter *Einstellungen* kannst du auch selbst nach Updates suchen.
+Voraussetzung: Du hast einmal im Terminal `jaahu-update` ausgeführt und den GitHub-Zugangsschlüssel eingegeben.
+Von Hand geht es weiterhin mit `jaahu-update` im Terminal.
+
+**Android:** Die neue APK (Artefakt *JaaHu-Android*) herunterladen und installieren. Sie lässt sich direkt über die alte Version installieren.
+
 ## Wo liegen die Daten?
 
 - PC: `~/.local/share/JaaHu/` (Konten, Einstellungen, verschlüsselte Passwörter, Schlüsseldatei)
@@ -89,6 +97,6 @@ composeApp/src/
   androidMain/  Android-Start, Dateiauswahl, Zurück-Taste, Download-Ordner
   desktopMain/  PC-Start (Fenster), Dateiauswahl, Speicherort
 linux/install-bazzite.sh   Installation auf Bazzite
-.github/workflows/         automatischer Bau auf GitHub
+.github/workflows/main.yml  automatischer Bau auf GitHub
 keystore/jaahu.jks         fester Signaturschlüssel (Passwort: jaahu-key-2026)
 ```

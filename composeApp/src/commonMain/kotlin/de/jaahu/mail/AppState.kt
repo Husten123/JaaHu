@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import de.jaahu.mail.data.Platform
+import de.jaahu.mail.data.UpdateResult
 import de.jaahu.mail.data.forwardText
 import de.jaahu.mail.data.newId
 import de.jaahu.mail.data.quoteForReply
@@ -142,6 +143,13 @@ class AppState(val platform: Platform) {
         private set
     var accountError by mutableStateOf<String?>(null)
 
+    // Updates (PC)
+    var updateDate by mutableStateOf<String?>(null)
+        private set
+    var updateDismissed by mutableStateOf(false)
+    var updateStarting by mutableStateOf(false)
+        private set
+
     private var loadJob: Job? = null
     private var started = false
 
@@ -162,6 +170,54 @@ class AppState(val platform: Platform) {
             while (isActive) {
                 delay(AUTO_REFRESH_MS)
                 if (accounts.isNotEmpty()) refresh(quiet = true)
+            }
+        }
+        if (platform.supportsUpdates) {
+            scope.launch {
+                delay(UPDATE_FIRST_CHECK_MS)
+                while (isActive) {
+                    checkUpdates(manual = false)
+                    delay(UPDATE_INTERVAL_MS)
+                }
+            }
+        }
+    }
+
+    // ---------- Updates ----------
+
+    fun checkUpdates(manual: Boolean) {
+        if (!platform.supportsUpdates) {
+            if (manual) toast("Automatische Updates gibt es nur in der installierten PC-Version.")
+            return
+        }
+        scope.launch {
+            if (manual) toast("Suche nach Updates …")
+            when (val result = platform.checkForUpdate()) {
+                is UpdateResult.Available -> {
+                    updateDate = result.buildDate
+                    updateDismissed = false
+                    if (manual) snackbar.currentSnackbarData?.dismiss()
+                }
+                UpdateResult.UpToDate -> if (manual) toast("JaaHu ist auf dem neuesten Stand.")
+                UpdateResult.NotSupported -> if (manual) toast("Automatische Updates gibt es nur in der installierten PC-Version.")
+                is UpdateResult.Failed -> if (manual) toast(result.message)
+            }
+        }
+    }
+
+    fun installUpdate() {
+        if (updateStarting) return
+        updateStarting = true
+        toast("Update wird installiert – JaaHu startet gleich neu …")
+        scope.launch {
+            delay(1200)
+            try {
+                platform.startUpdate()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                updateStarting = false
+                toast("Update konnte nicht gestartet werden: ${e.message}")
             }
         }
     }
@@ -567,5 +623,7 @@ class AppState(val platform: Platform) {
         const val UNIFIED_LIMIT = 60
         const val FOLDER_LIMIT = 100
         const val AUTO_REFRESH_MS = 180_000L
+        const val UPDATE_FIRST_CHECK_MS = 8_000L
+        const val UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000L
     }
 }

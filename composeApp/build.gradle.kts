@@ -9,7 +9,7 @@ plugins {
     id("org.jetbrains.compose")
 }
 
-val appVersion = "0.1.0"
+val appVersion = "0.1.1"
 val mailDeps = listOf(
     "org.eclipse.angus:angus-mail:2.0.3",
     "org.eclipse.angus:angus-activation:2.0.2",
@@ -67,7 +67,7 @@ android {
         applicationId = "de.jaahu.mail"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = 2
         versionName = appVersion
     }
 

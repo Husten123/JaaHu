@@ -12,9 +12,10 @@ HIER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ZIEL="$HOME/.local/opt/JaaHu"
 ICON_ZIEL="$HOME/.local/share/icons/hicolor/512x512/apps/jaahu.png"
 DESKTOP="$HOME/.local/share/applications/jaahu.desktop"
+UPDATER="$HOME/.local/bin/jaahu-update"
 
 if [[ "${1:-}" == "--deinstallieren" ]]; then
-    rm -rf "$ZIEL" "$ICON_ZIEL" "$DESKTOP"
+    rm -rf "$ZIEL" "$ICON_ZIEL" "$DESKTOP" "$UPDATER"
     update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
     echo "JaaHu wurde entfernt. Deine Konten liegen weiter in ~/.local/share/JaaHu"
     exit 0
@@ -64,5 +65,17 @@ StartupWMClass=de-jaahu-mail-MainKt
 DESK
 
 update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
+
+# Update-Befehl "jaahu-update" mitinstallieren
+for u in "$HIER/jaahu-update.sh" "$(dirname "$0")/jaahu-update.sh"; do
+    if [[ -f "$u" ]]; then
+        mkdir -p "$(dirname "$UPDATER")"
+        cp "$u" "$UPDATER"
+        chmod +x "$UPDATER"
+        echo "Update-Befehl installiert: jaahu-update"
+        break
+    fi
+done
+
 [[ -n "$TMP" ]] && rm -rf "$TMP"
 echo "Fertig! JaaHu findest du jetzt im Startmenü."

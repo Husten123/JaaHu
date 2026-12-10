@@ -276,6 +276,9 @@ fun SettingsDialog(state: AppState) {
                 "JaaHu sucht beim Start und alle 6 Stunden selbst nach einer neuen Version.",
                 fontSize = 13.sp, color = j.muted,
             )
+            if (state.platform.needsUpdateToken) {
+                UpdateTokenField(state)
+            }
             SoftButton("Jetzt nach Updates suchen", modifier = Modifier.fillMaxWidth(), height = 40.dp) {
                 state.showSettings = false
                 state.checkUpdates(manual = true)
@@ -284,8 +287,58 @@ fun SettingsDialog(state: AppState) {
 
         Spacer(Modifier.height(4.dp))
         Text(
-            "JaaHu 0.1.1 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
+            "JaaHu 0.1.2 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
             fontSize = 12.sp, color = j.muted,
         )
+    }
+}
+
+@Composable
+private fun UpdateTokenField(state: AppState) {
+    val j = LocalJ.current
+    var editing by remember { mutableStateOf(!state.hasUpdateToken) }
+    var token by remember { mutableStateOf("") }
+    var show by remember { mutableStateOf(false) }
+    if (!editing) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(j.cardAlt).padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("GitHub-Zugangsschlüssel ist gespeichert", fontSize = 13.sp, color = j.text, modifier = Modifier.weight(1f))
+            TextButton(onClick = { editing = true }) { Text("Ändern", color = j.accentText) }
+        }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "Dafür braucht JaaHu einmal deinen GitHub-Zugangsschlüssel (beginnt mit github_pat_ oder ghp_) – denselben wie am PC.",
+            fontSize = 13.sp, lineHeight = 19.sp, color = j.muted,
+        )
+        OutlinedTextField(
+            token, { token = it.trim() },
+            label = { Text("GitHub-Zugangsschlüssel") },
+            singleLine = true,
+            visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            trailingIcon = {
+                IconButton(onClick = { show = !show }) {
+                    Icon(
+                        if (show) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription = if (show) "Schlüssel verbergen" else "Schlüssel anzeigen",
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            if (state.hasUpdateToken) {
+                TextButton(onClick = { editing = false }) { Text("Abbrechen", color = j.text) }
+            }
+            AccentButton("Speichern & prüfen", enabled = token.length >= 20, height = 40.dp) {
+                state.saveUpdateToken(token)
+                token = ""
+                editing = false
+            }
+        }
     }
 }

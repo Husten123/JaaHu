@@ -9,7 +9,10 @@ plugins {
     id("org.jetbrains.compose")
 }
 
-val appVersion = "0.1.1"
+val appVersion = "0.1.2"
+// Baunummer von GitHub (JAAHU_BUILD). Lokale Builds aus Android Studio bekommen eine kleine
+// versionCode, damit jede GitHub-Version als Update erkannt wird.
+val ciBuild: Int? = System.getenv("JAAHU_BUILD")?.toIntOrNull()
 val mailDeps = listOf(
     "org.eclipse.angus:angus-mail:2.0.3",
     "org.eclipse.angus:angus-activation:2.0.2",
@@ -43,6 +46,7 @@ kotlin {
 
         androidMain.dependencies {
             implementation("androidx.activity:activity-compose:1.10.1")
+            implementation("androidx.core:core:1.15.0")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
             mailDeps.forEach { implementation(it) }
         }
@@ -67,8 +71,8 @@ android {
         applicationId = "de.jaahu.mail"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = appVersion
+        versionCode = if (ciBuild != null) 1000 + ciBuild else 3
+        versionName = if (ciBuild != null) "$appVersion (Bau $ciBuild)" else appVersion
     }
 
     // Fester eigener Schlüssel, damit sich die App immer aktualisieren lässt.

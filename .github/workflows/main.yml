@@ -19,6 +19,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Android-APK und Linux-Programm bauen
+        env:
+          JAAHU_BUILD: ${{ github.run_number }}
         run: |
           chmod +x gradlew
           ./gradlew :composeApp:assembleRelease :composeApp:createDistributable --stacktrace
@@ -34,7 +36,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: JaaHu-Android
+          name: JaaHu-Android-${{ github.run_number }}
           path: composeApp/build/outputs/apk/release/*.apk
 
       - uses: actions/upload-artifact@v4

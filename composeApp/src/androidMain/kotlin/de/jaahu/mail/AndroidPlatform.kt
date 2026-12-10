@@ -14,6 +14,7 @@ import de.jaahu.mail.data.JakartaMailService
 import de.jaahu.mail.data.MailService
 import de.jaahu.mail.data.Platform
 import de.jaahu.mail.data.Storage
+import de.jaahu.mail.data.UpdateResult
 import de.jaahu.mail.data.safeFileName
 import de.jaahu.mail.data.uniqueFile
 import de.jaahu.mail.model.SavedFile
@@ -30,6 +31,19 @@ class AndroidPlatform(context: Context) : Platform {
     override val mail: MailService = JakartaMailService()
     override val storage: Storage = FileStorage(ctx.filesDir) { keystoreKey() }
     override val canOpenFiles: Boolean = Build.VERSION.SDK_INT >= 29
+
+    private val updater by lazy { AndroidUpdater(ctx, storage) }
+
+    override val supportsUpdates: Boolean = true
+    override val needsUpdateToken: Boolean = true
+    override val updateHint: String = "Die neue Version wird geladen und zur Installation angeboten"
+
+    override suspend fun checkForUpdate(): UpdateResult = withContext(Dispatchers.IO) { updater.check() }
+
+    override suspend fun startUpdate() {
+        val apk = withContext(Dispatchers.IO) { updater.download() }
+        updater.install(apk)
+    }
 
     private fun keystoreKey(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

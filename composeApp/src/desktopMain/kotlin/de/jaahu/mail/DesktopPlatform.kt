@@ -56,9 +56,11 @@ class DesktopPlatform : Platform {
 
     override val supportsUpdates: Boolean get() = updater.supported
 
+    override val updateHint: String = "JaaHu startet nach dem Update automatisch neu"
+
     override suspend fun checkForUpdate(): UpdateResult = withContext(Dispatchers.IO) { updater.check() }
 
-    override fun startUpdate() = updater.start()
+    override suspend fun startUpdate() = updater.start()
 
     override fun openFile(path: String) {
         val ok = runCatching { ProcessBuilder("xdg-open", path).start() }.isSuccess

@@ -1,4 +1,4 @@
-# JaaHu 0.1.1
+# JaaHu 0.1.2
 
 Eigenes E-Mail-Programm im Unified-Look für **Linux (Bazzite)** und **Android**, aus einem gemeinsamen Kotlin-Projekt (Compose Multiplatform).
 
@@ -80,7 +80,8 @@ Server (automatisch): `mail.infomaniak.com`, IMAP 993 (SSL), SMTP 587 (STARTTLS)
 Voraussetzung: Du hast einmal im Terminal `jaahu-update` ausgeführt und den GitHub-Zugangsschlüssel eingegeben.
 Von Hand geht es weiterhin mit `jaahu-update` im Terminal.
 
-**Android:** Die neue APK (Artefakt *JaaHu-Android*) herunterladen und installieren. Sie lässt sich direkt über die alte Version installieren.
+**Android:** JaaHu sucht ebenfalls beim Start und alle 6 Stunden nach Updates. Einmalig unter *Optionen → Updates* den GitHub-Zugangsschlüssel eintragen (derselbe wie am PC). Bei einer neuen Version: **„Jetzt aktualisieren“** → die APK wird geladen → im Android-Dialog auf *Installieren* tippen. Beim ersten Mal fragt Android, ob JaaHu Apps installieren darf – erlauben.
+Versionsnummern: Builds von GitHub haben die versionCode 1000 + Baunummer, Builds aus Android Studio die 3. Dadurch gilt jede GitHub-Version als Update. Willst du danach wieder aus Android Studio installieren, musst du die App vorher deinstallieren.
 
 ## Wo liegen die Daten?
 

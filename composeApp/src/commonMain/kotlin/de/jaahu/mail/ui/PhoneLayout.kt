@@ -133,6 +133,8 @@ private fun PhoneInbox(state: AppState, openDrawer: () -> Unit) {
                 }
             }
 
+            UpdateBanner(state, compact = true)
+
             SearchField(state.search, { state.search = it }, Modifier.fillMaxWidth(), height = 44.dp, corner = 14.dp)
 
             // Filter

@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import de.jaahu.mail.data.Platform
+import de.jaahu.mail.data.UPDATE_TOKEN_KEY
 import de.jaahu.mail.data.UpdateResult
 import de.jaahu.mail.data.forwardText
 import de.jaahu.mail.data.newId
@@ -149,6 +150,8 @@ class AppState(val platform: Platform) {
     var updateDismissed by mutableStateOf(false)
     var updateStarting by mutableStateOf(false)
         private set
+    var hasUpdateToken by mutableStateOf(false)
+        private set
 
     private var loadJob: Job? = null
     private var started = false
@@ -163,6 +166,9 @@ class AppState(val platform: Platform) {
         }
         platform.storage.read(ACCOUNTS)?.let { text ->
             runCatching { json.decodeFromString<List<Account>>(text) }.getOrNull()?.let { accounts.addAll(it) }
+        }
+        if (platform.needsUpdateToken) {
+            hasUpdateToken = !platform.storage.getSecret(UPDATE_TOKEN_KEY).isNullOrBlank()
         }
         loaded = true
         if (accounts.isNotEmpty()) refresh()
@@ -208,18 +214,26 @@ class AppState(val platform: Platform) {
     fun installUpdate() {
         if (updateStarting) return
         updateStarting = true
-        toast("Update wird installiert – JaaHu startet gleich neu …")
+        toast("Update wird geladen …")
         scope.launch {
-            delay(1200)
+            delay(800)
             try {
                 platform.startUpdate()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
+                toast(e.message ?: "Update konnte nicht gestartet werden.")
+            } finally {
                 updateStarting = false
-                toast("Update konnte nicht gestartet werden: ${e.message}")
             }
         }
+    }
+
+    fun saveUpdateToken(token: String) {
+        val clean = token.trim()
+        platform.storage.setSecret(UPDATE_TOKEN_KEY, clean.ifBlank { null })
+        hasUpdateToken = clean.isNotBlank()
+        if (hasUpdateToken) checkUpdates(manual = true)
     }
 
     fun account(id: String): Account? = accounts.firstOrNull { it.id == id }

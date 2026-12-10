@@ -53,10 +53,20 @@ interface Platform {
 
     /** true, wenn diese Version sich selbst aktualisieren kann. */
     val supportsUpdates: Boolean get() = false
+    /** true, wenn der GitHub-Zugangsschlüssel in der App eingegeben wird (Android). */
+    val needsUpdateToken: Boolean get() = false
+    /** Kurzer Hinweis, was beim Aktualisieren passiert. */
+    val updateHint: String get() = ""
     suspend fun checkForUpdate(): UpdateResult = UpdateResult.NotSupported
-    /** Startet das Update und beendet die App; sie wird danach neu gestartet. */
-    fun startUpdate() {}
+    /** Lädt und installiert das Update (PC: JaaHu beendet sich und startet neu). */
+    suspend fun startUpdate() {}
 }
+
+/** Schlüsselname für den GitHub-Zugangsschlüssel im verschlüsselten Speicher. */
+const val UPDATE_TOKEN_KEY = "update_token"
+
+/** Repository, aus dem die Updates kommen. */
+const val UPDATE_REPO = "Husten123/JaaHu"
 
 expect fun formatListDate(millis: Long): String
 expect fun formatFullDate(millis: Long): String

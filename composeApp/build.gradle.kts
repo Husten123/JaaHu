@@ -1,0 +1,129 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    id("org.jetbrains.kotlin.multiplatform")
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
+    id("org.jetbrains.compose")
+}
+
+val appVersion = "0.1.0"
+val mailDeps = listOf(
+    "org.eclipse.angus:angus-mail:2.0.3",
+    "org.eclipse.angus:angus-activation:2.0.2",
+)
+
+kotlin {
+    androidTarget {
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+    }
+    jvm("desktop") {
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+    }
+
+    sourceSets {
+        val desktopMain by getting
+
+        commonMain.dependencies {
+            implementation(compose.runtime)
+            implementation(compose.foundation)
+            implementation(compose.material3)
+            implementation(compose.ui)
+            implementation(compose.components.resources)
+            implementation(compose.materialIconsExtended)
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
+        }
+
+        // Gemeinsamer JVM-Code (Mail + Speicher) wird für Android und PC je einmal mitkompiliert.
+        getByName("androidMain").kotlin.srcDir("src/jvmShared/kotlin")
+        desktopMain.kotlin.srcDir("src/jvmShared/kotlin")
+
+        androidMain.dependencies {
+            implementation("androidx.activity:activity-compose:1.10.1")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+            mailDeps.forEach { implementation(it) }
+        }
+        desktopMain.dependencies {
+            implementation(compose.desktop.currentOs)
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
+            mailDeps.forEach { implementation(it) }
+        }
+    }
+}
+
+compose.resources {
+    publicResClass = false
+    packageOfResClass = "de.jaahu.mail.res"
+}
+
+android {
+    namespace = "de.jaahu.mail"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "de.jaahu.mail"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = appVersion
+    }
+
+    // Fester eigener Schlüssel, damit sich die App immer aktualisieren lässt.
+    signingConfigs {
+        create("jaahu") {
+            storeFile = rootProject.file("keystore/jaahu.jks")
+            storePassword = "jaahu-key-2026"
+            keyAlias = "jaahu"
+            keyPassword = "jaahu-key-2026"
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("jaahu")
+        }
+        getByName("release") {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("jaahu")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "META-INF/LICENSE.md",
+                "META-INF/NOTICE.md",
+                "META-INF/LICENSE.txt",
+                "META-INF/NOTICE.txt",
+                "META-INF/{AL2.0,LGPL2.1}",
+            )
+        }
+    }
+}
+
+compose.desktop {
+    application {
+        mainClass = "de.jaahu.mail.MainKt"
+
+        nativeDistributions {
+            targetFormats(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
+            packageName = "JaaHu"
+            packageVersion = appVersion
+            description = "JaaHu – E-Mail für Gmail und Infomaniak"
+            vendor = "JaaHu"
+            includeAllModules = true
+            linux {
+                iconFile.set(project.file("icons/jaahu.png"))
+                appCategory = "Network"
+            }
+        }
+    }
+}

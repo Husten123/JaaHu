@@ -1,0 +1,84 @@
+package de.jaahu.mail
+
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import de.jaahu.mail.data.FileStorage
+import de.jaahu.mail.data.JakartaMailService
+import de.jaahu.mail.data.MailService
+import de.jaahu.mail.data.Platform
+import de.jaahu.mail.data.Storage
+import de.jaahu.mail.data.safeFileName
+import de.jaahu.mail.data.uniqueFile
+import de.jaahu.mail.model.SavedFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.security.KeyStore
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+
+class AndroidPlatform(context: Context) : Platform {
+
+    private val ctx = context.applicationContext
+
+    override val mail: MailService = JakartaMailService()
+    override val storage: Storage = FileStorage(ctx.filesDir) { keystoreKey() }
+    override val canOpenFiles: Boolean = Build.VERSION.SDK_INT >= 29
+
+    private fun keystoreKey(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build(),
+        )
+        return generator.generateKey()
+    }
+
+    override suspend fun saveFile(name: String, bytes: ByteArray): SavedFile = withContext(Dispatchers.IO) {
+        val safe = safeFileName(name)
+        if (Build.VERSION.SDK_INT >= 29) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, safe)
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/JaaHu")
+            }
+            val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: error("Datei konnte nicht gespeichert werden.")
+            ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                ?: error("Datei konnte nicht gespeichert werden.")
+            SavedFile(uri.toString(), "Gespeichert in Download/JaaHu")
+        } else {
+            val dir = ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: ctx.filesDir
+            val file = uniqueFile(dir, safe)
+            file.writeBytes(bytes)
+            SavedFile(file.absolutePath, "Gespeichert: ${file.absolutePath}")
+        }
+    }
+
+    override fun openFile(path: String) {
+        if (!path.startsWith("content://")) return
+        val uri = Uri.parse(path)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, ctx.contentResolver.getType(uri) ?: "*/*")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { ctx.startActivity(Intent.createChooser(intent, "Öffnen mit").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    private companion object {
+        const val KEY_ALIAS = "jaahu_secrets"
+    }
+}

@@ -1,0 +1,571 @@
+package de.jaahu.mail
+
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import de.jaahu.mail.data.Platform
+import de.jaahu.mail.data.forwardText
+import de.jaahu.mail.data.newId
+import de.jaahu.mail.data.quoteForReply
+import de.jaahu.mail.data.withPrefix
+import de.jaahu.mail.model.Account
+import de.jaahu.mail.model.AttachmentInfo
+import de.jaahu.mail.model.Draft
+import de.jaahu.mail.model.FolderInfo
+import de.jaahu.mail.model.FolderRole
+import de.jaahu.mail.model.MailDetail
+import de.jaahu.mail.model.MailRef
+import de.jaahu.mail.model.MailSummary
+import de.jaahu.mail.model.OutAttachment
+import de.jaahu.mail.model.Provider
+import de.jaahu.mail.model.Settings
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+enum class UnifiedKind(val title: String) {
+    INBOX("Posteingang"),
+    UNREAD("Ungelesen"),
+    FLAGGED("Markiert"),
+}
+
+sealed interface Selection {
+    data class Unified(val kind: UnifiedKind) : Selection
+    data class Folder(val accountId: String, val fullName: String, val title: String, val role: FolderRole) : Selection
+}
+
+enum class ComposeKind { NEW, REPLY, REPLY_ALL, FORWARD }
+
+class ComposeState(
+    val id: String,
+    accountId: String,
+    to: String = "",
+    cc: String = "",
+    subject: String = "",
+    body: String = "",
+    val inReplyTo: String? = null,
+    val references: String? = null,
+) {
+    var accountId by mutableStateOf(accountId)
+    var to by mutableStateOf(to)
+    var cc by mutableStateOf(cc)
+    var subject by mutableStateOf(subject)
+    var body by mutableStateOf(body)
+    var sending by mutableStateOf(false)
+    val attachments = mutableStateListOf<OutAttachment>()
+
+    val title: String get() = subject.ifBlank { "Neue Nachricht" }
+}
+
+sealed interface Tab {
+    val key: String
+}
+
+object MailboxTab : Tab {
+    override val key: String = "mailbox"
+}
+
+data class MessageTab(val ref: MailRef, val title: String) : Tab {
+    override val key: String get() = "msg:${ref.accountId}:${ref.folder}:${ref.uid}"
+}
+
+class ComposeTab(val compose: ComposeState) : Tab {
+    override val key: String get() = "compose:${compose.id}"
+}
+
+enum class PhoneScreen { LIST, READ, COMPOSE }
+
+class AppState(val platform: Platform) {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    val snackbar = SnackbarHostState()
+
+    // Daten
+    val accounts = mutableStateListOf<Account>()
+    val folders = mutableStateMapOf<String, List<FolderInfo>>()
+    val details = mutableStateMapOf<MailRef, MailDetail>()
+    var messages by mutableStateOf<List<MailSummary>>(emptyList())
+        private set
+
+    // Zustand
+    var loaded by mutableStateOf(false)
+        private set
+    var theme by mutableStateOf("hell")
+        private set
+    var selection by mutableStateOf<Selection>(Selection.Unified(UnifiedKind.INBOX))
+        private set
+    var loading by mutableStateOf(false)
+        private set
+    var detailLoading by mutableStateOf(false)
+        private set
+    var selectedRef by mutableStateOf<MailRef?>(null)
+    var wide by mutableStateOf(true)
+
+    // Filter
+    var search by mutableStateOf("")
+    var onlyUnread by mutableStateOf(false)
+    var onlyFlagged by mutableStateOf(false)
+    var onlyAttachments by mutableStateOf(false)
+    var accountFilter by mutableStateOf<String?>(null)
+
+    // PC: Tabs und Seitenleiste
+    val tabs = mutableStateListOf<Tab>(MailboxTab)
+    var activeTab by mutableStateOf<Tab>(MailboxTab)
+    var showFolders by mutableStateOf(true)
+
+    // Handy: Bildschirme
+    val phoneStack = mutableStateListOf(PhoneScreen.LIST)
+    var phoneCompose by mutableStateOf<ComposeState?>(null)
+    val phoneScreen: PhoneScreen get() = phoneStack.last()
+
+    // Dialoge
+    var showSettings by mutableStateOf(false)
+    var showAddAccount by mutableStateOf(false)
+    var accountBusy by mutableStateOf(false)
+        private set
+    var accountError by mutableStateOf<String?>(null)
+
+    private var loadJob: Job? = null
+    private var started = false
+
+    // ---------- Start ----------
+
+    fun start() {
+        if (started) return
+        started = true
+        platform.storage.read(SETTINGS)?.let { text ->
+            runCatching { json.decodeFromString<Settings>(text) }.getOrNull()?.let { theme = it.theme }
+        }
+        platform.storage.read(ACCOUNTS)?.let { text ->
+            runCatching { json.decodeFromString<List<Account>>(text) }.getOrNull()?.let { accounts.addAll(it) }
+        }
+        loaded = true
+        if (accounts.isNotEmpty()) refresh()
+        scope.launch {
+            while (isActive) {
+                delay(AUTO_REFRESH_MS)
+                if (accounts.isNotEmpty()) refresh(quiet = true)
+            }
+        }
+    }
+
+    fun account(id: String): Account? = accounts.firstOrNull { it.id == id }
+
+    private fun password(a: Account): String = platform.storage.getSecret("pw_${a.id}").orEmpty()
+
+    // ---------- Laden ----------
+
+    fun refresh(quiet: Boolean = false) {
+        scope.launch {
+            accounts.toList().map { a ->
+                async { reloadFolders(a, quiet) }
+            }.awaitAll()
+        }
+        loadMessages(quiet)
+    }
+
+    private suspend fun reloadFolders(a: Account, quiet: Boolean) {
+        try {
+            folders[a.id] = platform.mail.folders(a, password(a))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            if (!quiet) toast(e)
+        }
+    }
+
+    fun loadMessages(quiet: Boolean = false) {
+        loadJob?.cancel()
+        loadJob = scope.launch {
+            if (!quiet) loading = true
+            try {
+                val result = when (val sel = selection) {
+                    is Selection.Unified -> {
+                        val all = accounts.toList().map { a ->
+                            async {
+                                try {
+                                    platform.mail.messages(a, password(a), "INBOX", UNIFIED_LIMIT)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Throwable) {
+                                    if (!quiet) toast("${a.label}: ${e.message}")
+                                    emptyList()
+                                }
+                            }
+                        }.awaitAll().flatten().sortedByDescending { it.date }
+                        when (sel.kind) {
+                            UnifiedKind.INBOX -> all
+                            UnifiedKind.UNREAD -> all.filter { !it.seen }
+                            UnifiedKind.FLAGGED -> all.filter { it.flagged }
+                        }
+                    }
+                    is Selection.Folder -> {
+                        val a = account(sel.accountId)
+                        if (a == null) emptyList() else platform.mail.messages(a, password(a), sel.fullName, FOLDER_LIMIT)
+                    }
+                }
+                messages = result
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (!quiet) toast(e)
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    val visibleMessages: List<MailSummary>
+        get() {
+            val q = search.trim()
+            return messages.filter { m ->
+                (!onlyUnread || !m.seen) &&
+                    (!onlyFlagged || m.flagged) &&
+                    (!onlyAttachments || m.hasAttachments) &&
+                    (accountFilter == null || m.ref.accountId == accountFilter) &&
+                    (q.isEmpty() || m.subject.contains(q, true) || m.fromName.contains(q, true) ||
+                        m.fromAddress.contains(q, true) || m.toName.contains(q, true))
+            }
+        }
+
+    val totalUnread: Int
+        get() = accounts.sumOf { a -> folders[a.id]?.firstOrNull { it.role == FolderRole.INBOX }?.unread ?: 0 }
+
+    val selectionTitle: String
+        get() = when (val s = selection) {
+            is Selection.Unified -> s.kind.title
+            is Selection.Folder -> s.title
+        }
+
+    val selectionScope: String
+        get() = when (val s = selection) {
+            is Selection.Unified -> "Alle Konten"
+            is Selection.Folder -> account(s.accountId)?.label ?: ""
+        }
+
+    val isSentView: Boolean
+        get() = (selection as? Selection.Folder)?.role == FolderRole.SENT
+
+    fun select(sel: Selection) {
+        selection = sel
+        selectedRef = null
+        activeTab = MailboxTab
+        messages = emptyList()
+        loadMessages()
+    }
+
+    // ---------- Nachrichten ----------
+
+    fun summaryFor(ref: MailRef): MailSummary? =
+        messages.firstOrNull { it.ref == ref } ?: details[ref]?.summary
+
+    fun open(m: MailSummary) {
+        selectedRef = m.ref
+        if (!m.seen) updateSummary(m.ref) { it.copy(seen = true) }
+        if (details[m.ref] == null) loadDetail(m.ref)
+        if (!wide) pushPhone(PhoneScreen.READ)
+    }
+
+    fun openInTab(m: MailSummary) {
+        open(m)
+        val tab = tabs.firstOrNull { it is MessageTab && it.ref == m.ref } ?: MessageTab(m.ref, m.subject).also { tabs.add(it) }
+        activeTab = tab
+    }
+
+    fun loadDetail(ref: MailRef) {
+        val a = account(ref.accountId) ?: return
+        scope.launch {
+            detailLoading = true
+            try {
+                details[ref] = platform.mail.detail(a, password(a), ref)
+                reloadFolders(a, quiet = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                toast(e)
+            } finally {
+                detailLoading = false
+            }
+        }
+    }
+
+    private fun updateSummary(ref: MailRef, change: (MailSummary) -> MailSummary) {
+        messages = messages.map { if (it.ref == ref) change(it) else it }
+        details[ref]?.let { d -> details[ref] = d.copy(summary = change(d.summary)) }
+    }
+
+    private fun removeFromView(ref: MailRef) {
+        messages = messages.filterNot { it.ref == ref }
+        if (selectedRef == ref) selectedRef = null
+        tabs.filter { it is MessageTab && it.ref == ref }.forEach { closeTab(it) }
+        if (!wide && phoneScreen == PhoneScreen.READ) phoneBack()
+    }
+
+    private fun runAction(a: Account, action: suspend () -> Unit) {
+        scope.launch {
+            try {
+                action()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                toast(e)
+                loadMessages(quiet = true)
+            }
+            reloadFolders(a, quiet = true)
+        }
+    }
+
+    fun toggleFlag(m: MailSummary) {
+        val a = account(m.ref.accountId) ?: return
+        val newValue = !m.flagged
+        updateSummary(m.ref) { it.copy(flagged = newValue) }
+        runAction(a) { platform.mail.setFlagged(a, password(a), m.ref, newValue) }
+    }
+
+    fun toggleSeen(m: MailSummary) {
+        val a = account(m.ref.accountId) ?: return
+        val newValue = !m.seen
+        updateSummary(m.ref) { it.copy(seen = newValue) }
+        runAction(a) { platform.mail.setSeen(a, password(a), m.ref, newValue) }
+    }
+
+    fun delete(m: MailSummary) {
+        val a = account(m.ref.accountId) ?: return
+        val trash = folders[a.id]?.firstOrNull { it.role == FolderRole.TRASH }
+        removeFromView(m.ref)
+        runAction(a) {
+            if (trash != null && trash.fullName != m.ref.folder) {
+                platform.mail.move(a, password(a), m.ref, trash.fullName)
+                toast("In den Papierkorb verschoben")
+            } else {
+                platform.mail.deleteForever(a, password(a), m.ref)
+                toast("Endgültig gelöscht")
+            }
+        }
+    }
+
+    fun archiveFolderFor(accountId: String): FolderInfo? {
+        val list = folders[accountId] ?: return null
+        val a = account(accountId)
+        return list.firstOrNull { it.role == FolderRole.ARCHIVE }
+            ?: if (a?.provider == Provider.GMAIL) list.firstOrNull { it.role == FolderRole.ALL } else null
+    }
+
+    fun archive(m: MailSummary) {
+        val a = account(m.ref.accountId) ?: return
+        val target = archiveFolderFor(a.id)
+        if (target == null) {
+            toast("Kein Archiv-Ordner gefunden")
+            return
+        }
+        if (target.fullName == m.ref.folder) return
+        removeFromView(m.ref)
+        runAction(a) {
+            platform.mail.move(a, password(a), m.ref, target.fullName)
+            toast("Archiviert")
+        }
+    }
+
+    fun saveAttachment(ref: MailRef, att: AttachmentInfo) {
+        val a = account(ref.accountId) ?: return
+        scope.launch {
+            try {
+                toast("Anhang wird geladen …")
+                val bytes = platform.mail.attachment(a, password(a), ref, att.path)
+                val saved = platform.saveFile(att.name, bytes)
+                snackbar.currentSnackbarData?.dismiss()
+                if (platform.canOpenFiles) {
+                    val result = snackbar.showSnackbar(saved.message, actionLabel = "Öffnen", duration = SnackbarDuration.Long)
+                    if (result == SnackbarResult.ActionPerformed) platform.openFile(saved.path)
+                } else {
+                    snackbar.showSnackbar(saved.message)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                toast(e)
+            }
+        }
+    }
+
+    // ---------- Schreiben ----------
+
+    fun compose(kind: ComposeKind, ref: MailRef? = null) {
+        val accountId = ref?.accountId?.takeIf { account(it) != null }
+            ?: (selection as? Selection.Folder)?.accountId
+            ?: accountFilter
+            ?: accounts.firstOrNull()?.id
+            ?: return
+        val own = account(accountId)?.email
+        val d = ref?.let { details[it] }
+        if (kind != ComposeKind.NEW && d == null) {
+            toast("Die Nachricht wird noch geladen …")
+            return
+        }
+        val cs = when (kind) {
+            ComposeKind.NEW -> ComposeState(newId(), accountId)
+            ComposeKind.REPLY, ComposeKind.REPLY_ALL -> {
+                val s = d!!.summary
+                val to = d.replyTo ?: s.fromAddress
+                val cc = if (kind == ComposeKind.REPLY_ALL) {
+                    (d.toAddresses + d.ccAddresses)
+                        .filter { !it.equals(own, true) && !it.equals(to, true) }
+                        .distinctBy { it.lowercase() }
+                        .joinToString(", ")
+                } else ""
+                ComposeState(
+                    id = newId(), accountId = accountId, to = to, cc = cc,
+                    subject = withPrefix("Re: ", s.subject), body = quoteForReply(d),
+                    inReplyTo = s.messageId,
+                    references = listOfNotNull(d.references, s.messageId).joinToString(" ").ifBlank { null },
+                )
+            }
+            ComposeKind.FORWARD -> ComposeState(
+                id = newId(), accountId = accountId,
+                subject = withPrefix("Fwd: ", d!!.summary.subject), body = forwardText(d),
+            )
+        }
+        if (wide) {
+            val tab = ComposeTab(cs)
+            tabs.add(tab)
+            activeTab = tab
+        } else {
+            phoneCompose = cs
+            pushPhone(PhoneScreen.COMPOSE)
+        }
+    }
+
+    fun send(cs: ComposeState, onDone: () -> Unit) {
+        val a = account(cs.accountId) ?: return
+        if (cs.to.isBlank()) {
+            toast("Bitte einen Empfänger eintragen")
+            return
+        }
+        if (cs.sending) return
+        scope.launch {
+            cs.sending = true
+            try {
+                val sent = folders[a.id]?.firstOrNull { it.role == FolderRole.SENT }?.fullName
+                platform.mail.send(
+                    a, password(a),
+                    Draft(cs.to, cs.cc, cs.subject, cs.body, cs.inReplyTo, cs.references, cs.attachments.toList()),
+                    sent,
+                )
+                toast("Nachricht gesendet")
+                onDone()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                toast(e)
+            } finally {
+                cs.sending = false
+            }
+        }
+    }
+
+    // ---------- Tabs (PC) ----------
+
+    fun closeTab(tab: Tab) {
+        if (tab === MailboxTab) return
+        val index = tabs.indexOf(tab)
+        tabs.remove(tab)
+        if (activeTab == tab) activeTab = tabs.getOrNull((index - 1).coerceAtLeast(0)) ?: MailboxTab
+    }
+
+    // ---------- Navigation (Handy) ----------
+
+    fun pushPhone(screen: PhoneScreen) {
+        if (phoneStack.last() != screen) phoneStack.add(screen)
+    }
+
+    fun phoneBack() {
+        if (phoneStack.size > 1) phoneStack.removeAt(phoneStack.lastIndex)
+        if (phoneScreen != PhoneScreen.COMPOSE) phoneCompose = null
+    }
+
+    // ---------- Konten & Einstellungen ----------
+
+    fun addAccount(account: Account, password: String) {
+        if (accountBusy) return
+        if (accounts.any { it.email.equals(account.email, true) }) {
+            accountError = "Dieses Konto ist schon eingerichtet."
+            return
+        }
+        scope.launch {
+            accountBusy = true
+            accountError = null
+            try {
+                platform.mail.test(account, password)
+                platform.storage.setSecret("pw_${account.id}", password)
+                accounts.add(account)
+                saveAccounts()
+                showAddAccount = false
+                toast("Konto ${account.email} hinzugefügt")
+                refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                accountError = e.message ?: "Verbindung fehlgeschlagen"
+            } finally {
+                accountBusy = false
+            }
+        }
+    }
+
+    fun removeAccount(id: String) {
+        accounts.removeAll { it.id == id }
+        platform.storage.setSecret("pw_$id", null)
+        platform.mail.disconnect(id)
+        folders.remove(id)
+        messages = messages.filterNot { it.ref.accountId == id }
+        if (accountFilter == id) accountFilter = null
+        if ((selection as? Selection.Folder)?.accountId == id) select(Selection.Unified(UnifiedKind.INBOX))
+        tabs.filter { it is MessageTab && it.ref.accountId == id }.forEach { closeTab(it) }
+        saveAccounts()
+    }
+
+    private fun saveAccounts() {
+        platform.storage.write(ACCOUNTS, json.encodeToString(accounts.toList()))
+    }
+
+    fun changeTheme(key: String) {
+        theme = key
+        platform.storage.write(SETTINGS, json.encodeToString(Settings(theme = key)))
+    }
+
+    // ---------- Meldungen ----------
+
+    fun toast(message: String) {
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(message)
+        }
+    }
+
+    fun toast(e: Throwable) = toast(e.message ?: "Unbekannter Fehler")
+
+    private companion object {
+        const val SETTINGS = "settings.json"
+        const val ACCOUNTS = "accounts.json"
+        const val UNIFIED_LIMIT = 60
+        const val FOLDER_LIMIT = 100
+        const val AUTO_REFRESH_MS = 180_000L
+    }
+}

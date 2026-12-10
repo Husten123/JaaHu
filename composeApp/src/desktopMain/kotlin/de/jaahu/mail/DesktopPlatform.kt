@@ -1,0 +1,58 @@
+package de.jaahu.mail
+
+import de.jaahu.mail.data.FileStorage
+import de.jaahu.mail.data.JakartaMailService
+import de.jaahu.mail.data.MailService
+import de.jaahu.mail.data.Platform
+import de.jaahu.mail.data.Storage
+import de.jaahu.mail.data.safeFileName
+import de.jaahu.mail.data.uniqueFile
+import de.jaahu.mail.model.SavedFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
+
+class DesktopPlatform : Platform {
+
+    private val dataDir: File = run {
+        val xdg = System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() }
+        val base = xdg?.let(::File) ?: File(System.getProperty("user.home"), ".local/share")
+        File(base, "JaaHu").apply { mkdirs() }
+    }
+
+    override val mail: MailService = JakartaMailService()
+    override val storage: Storage = FileStorage(dataDir) { loadOrCreateKey() }
+    override val canOpenFiles: Boolean = true
+
+    private fun restrict(file: File) {
+        runCatching { Files.setPosixFilePermissions(file.toPath(), PosixFilePermissions.fromString("rw-------")) }
+    }
+
+    private fun loadOrCreateKey(): SecretKey {
+        val file = File(dataDir, "key.bin")
+        if (file.exists()) return SecretKeySpec(file.readBytes(), "AES")
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        file.writeBytes(key.encoded)
+        restrict(file)
+        return key
+    }
+
+    override suspend fun saveFile(name: String, bytes: ByteArray): SavedFile = withContext(Dispatchers.IO) {
+        val home = File(System.getProperty("user.home"))
+        val downloads = listOf(File(home, "Downloads"), File(home, "Download")).firstOrNull { it.isDirectory } ?: home
+        val dir = File(downloads, "JaaHu").apply { mkdirs() }
+        val file = uniqueFile(dir, safeFileName(name))
+        file.writeBytes(bytes)
+        SavedFile(file.absolutePath, "Gespeichert: ${file.absolutePath}")
+    }
+
+    override fun openFile(path: String) {
+        val ok = runCatching { ProcessBuilder("xdg-open", path).start() }.isSuccess
+        if (!ok) runCatching { java.awt.Desktop.getDesktop().open(File(path)) }
+    }
+}

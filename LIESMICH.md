@@ -1,0 +1,94 @@
+# JaaHu 0.1.0
+
+Eigenes E-Mail-Programm im Unified-Look für **Linux (Bazzite)** und **Android**, aus einem gemeinsamen Kotlin-Projekt (Compose Multiplatform).
+
+## Was Version 0.1.0 kann
+
+- **Konten:** Gmail, Infomaniak und beliebige andere IMAP/SMTP-Postfächer, beliebig viele.
+- **Alle Konten** zusammen: Posteingang, Ungelesen, Markiert. Dazu alle Ordner je Konto mit Zähler für ungelesene Mails.
+- **Lesen:** Absender, Empfänger, Datum, Text und Anhänge. Anhänge landen unter *Downloads/JaaHu* und lassen sich direkt öffnen.
+- **Schreiben, Antworten, Allen antworten, Weiterleiten:** Absender-Konto wählbar, mit Anhängen.
+- **Aktionen:** markieren, gelesen/ungelesen, archivieren, löschen (in den Papierkorb).
+- **Suche und Filter:** Ungelesen, Markiert, Anhänge, pro Konto.
+- **PC:** Tabs oben (Mail im eigenen Tab per Doppelklick oder über das Tab-Symbol), Ordner ein-/ausblendbar.
+- **Handy:** Ordner im Seitenmenü, Leseansicht, schwebender „Schreiben“-Knopf. Die Zurück-Taste funktioniert.
+- **Vier Designs:** Hell, Dunkel, Warm, Nachtblau. Umschalten unter *Einstellungen*.
+- Holt alle 3 Minuten automatisch neue Mails, solange die App offen ist.
+- Passwörter werden **verschlüsselt nur auf dem Gerät** gespeichert (Android-Keystore bzw. Schlüsseldatei am PC).
+
+## Grenzen von 0.1.0 (kommt später)
+
+- HTML-Mails werden als gut lesbarer Text angezeigt, noch ohne Bilder und Formatierung.
+- Keine Benachrichtigungen, wenn die App geschlossen ist.
+- Pro Ordner werden die neuesten 100 Mails geladen, für „Alle Konten“ je Konto die neuesten 60.
+- Entwürfe werden noch nicht gespeichert, und es gibt keinen Offline-Speicher.
+- Kontakte und Kalender gibt es noch nicht.
+
+---
+
+## Bauen
+
+### Weg A – Android Studio (wie bei deinen anderen Apps)
+
+1. ZIP entpacken und den Ordner **JaaHu** in Android Studio öffnen (*File → Open*). Gradle lädt beim ersten Mal alles herunter, das dauert ein paar Minuten.
+2. **Android-App:** oben die Konfiguration **composeApp** wählen und starten, oder *Build → Build APK(s)*.
+   Die App ist mit einem festen eigenen Schlüssel signiert (`keystore/jaahu.jks`). Spätere Versionen lassen sich darüber installieren, ohne vorher zu deinstallieren.
+3. **PC-Version testen:** rechts das Gradle-Fenster öffnen → *JaaHu → composeApp → Tasks → compose desktop → **run***. JaaHu startet dann direkt als Fenster.
+
+### Weg B – GitHub baut alles automatisch (ohne Einrichtung am PC)
+
+1. Projekt in ein (privates) GitHub-Repository hochladen.
+2. Unter *Actions* läuft **„JaaHu bauen“** automatisch an, oder du startest es mit *Run workflow*.
+3. Nach ca. 10 Minuten stehen unten beim Lauf zwei Downloads bereit:
+   - **JaaHu-Android-0.1.0** → die APK
+   - **JaaHu-Linux-0.1.0** → `JaaHu-linux-0.1.0.tar.gz` für Bazzite
+
+### Linux-Programm selbst bauen
+
+```bash
+./gradlew :composeApp:createDistributable
+```
+Ergebnis: `composeApp/build/compose/binaries/main/app/JaaHu/`. Java ist schon mit drin, auf Bazzite muss nichts extra installiert werden.
+Zum Bauen braucht der Rechner ein JDK 17 oder neuer **mit jpackage**. Falls Android Studio „jpackage not found“ meldet, unter *Settings → Build Tools → Gradle → Gradle JDK* ein vollständiges JDK wählen (z. B. per *Download JDK… → Temurin 21*).
+
+## Auf Bazzite installieren
+
+Aus dem GitHub-Paket:
+```bash
+mkdir -p ~/JaaHu-paket && tar xzf JaaHu-linux-0.1.0.tar.gz -C ~/JaaHu-paket
+~/JaaHu-paket/install-bazzite.sh
+```
+Oder nach dem eigenen Bauen im Projektordner:
+```bash
+./linux/install-bazzite.sh
+```
+JaaHu liegt dann in `~/.local/opt/JaaHu` und steht im Startmenü. Root-Rechte oder rpm-ostree sind nicht nötig.
+Für ein Update führst du das Skript mit der neuen Version einfach noch einmal aus. Entfernen: `./install-bazzite.sh --deinstallieren`.
+
+## Konten einrichten
+
+**Gmail** braucht ein **App-Passwort**, das normale Google-Passwort funktioniert nicht:
+Google-Konto → *Sicherheit* → *Bestätigung in zwei Schritten* einschalten → *App-Passwörter* → Namen „JaaHu“ eingeben → das 16-stellige Passwort in JaaHu eintragen. Leerzeichen sind egal.
+Server (automatisch): `imap.gmail.com:993` und `smtp.gmail.com:465`.
+
+**Infomaniak:** volle E-Mail-Adresse plus das Passwort der Adresse bzw. ein im Infomaniak-Kundenbereich erzeugtes Passwort für Mail-Apps.
+Server (automatisch): `mail.infomaniak.com`, IMAP 993 (SSL), SMTP 587 (STARTTLS).
+
+## Wo liegen die Daten?
+
+- PC: `~/.local/share/JaaHu/` (Konten, Einstellungen, verschlüsselte Passwörter, Schlüsseldatei)
+- Android: im privaten App-Speicher. Das Passwort ist mit dem Android-Keystore verschlüsselt.
+- Mails bleiben auf dem Server und werden nur angezeigt.
+
+## Projektaufbau
+
+```
+composeApp/src/
+  commonMain/   Oberfläche (PC + Handy), Designs, App-Logik
+  jvmShared/    IMAP/SMTP (Jakarta Mail), verschlüsselter Speicher, Datum
+  androidMain/  Android-Start, Dateiauswahl, Zurück-Taste, Download-Ordner
+  desktopMain/  PC-Start (Fenster), Dateiauswahl, Speicherort
+linux/install-bazzite.sh   Installation auf Bazzite
+.github/workflows/         automatischer Bau auf GitHub
+keystore/jaahu.jks         fester Signaturschlüssel (Passwort: jaahu-key-2026)
+```

@@ -52,6 +52,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
@@ -235,7 +237,37 @@ fun MailReader(
     val folderName = state.folders[ref.accountId]?.firstOrNull { it.fullName == ref.folder }?.name ?: ref.folder
     val hPad = if (compact) 20.dp else 28.dp
 
-    val header: @Composable () -> Unit = {
+    var expanded by remember(ref) { mutableStateOf(false) }
+    val header: @Composable () -> Unit = if (compact && !expanded) {
+        {
+            // Handy: schmaler Kopf – Tippen zeigt alle Details
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (onSubjectDoubleTap != null) {
+                            Modifier.pointerInput(ref) {
+                                detectTapGestures(onTap = { expanded = true }, onDoubleTap = { onSubjectDoubleTap() })
+                            }
+                        } else {
+                            Modifier.clickable { expanded = true }
+                        },
+                    )
+                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    s.subject, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = j.text, lineHeight = 20.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    listOfNotNull(s.fromName, formatListDate(s.date), account?.label).joinToString(" · "),
+                    fontSize = 12.sp, color = j.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    } else {
+        {
         Column(
             Modifier.fillMaxWidth().padding(start = hPad, end = hPad, top = if (compact) 16.dp else 22.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
@@ -261,6 +293,14 @@ fun MailReader(
                     fontSize = 12.sp, color = j.muted,
                 )
             }
+            if (compact) {
+                Text(
+                    "Weniger anzeigen",
+                    fontSize = 12.sp, color = j.accentText,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { expanded = false }.padding(vertical = 2.dp),
+                )
+            }
+        }
         }
     }
 

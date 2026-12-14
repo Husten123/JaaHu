@@ -311,9 +311,9 @@ private fun PhoneRead(state: AppState) {
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AccentButton("Antworten", Modifier.weight(1f), height = 48.dp, corner = 14.dp) { state.compose(ComposeKind.REPLY, ref) }
-            SoftButton("Allen", Modifier.weight(1f), height = 48.dp, corner = 14.dp) { state.compose(ComposeKind.REPLY_ALL, ref) }
-            SoftButton("Weiterleiten", Modifier.weight(1f), height = 48.dp, corner = 14.dp) { state.compose(ComposeKind.FORWARD, ref) }
+            AccentButton("Antworten", Modifier.weight(1f), height = 44.dp, corner = 14.dp) { state.compose(ComposeKind.REPLY, ref) }
+            SoftButton("Allen", Modifier.weight(1f), height = 44.dp, corner = 14.dp) { state.compose(ComposeKind.REPLY_ALL, ref) }
+            SoftButton("Weiterleiten", Modifier.weight(1f), height = 44.dp, corner = 14.dp) { state.compose(ComposeKind.FORWARD, ref) }
         }
     }
 }

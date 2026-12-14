@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,7 +43,12 @@ import de.jaahu.mail.model.FolderRole
 
 /** Ordnerliste: „Alle Konten“ plus ein Kasten je Konto. */
 @Composable
-fun FolderPanel(state: AppState, modifier: Modifier = Modifier, onPicked: () -> Unit = {}) {
+fun FolderPanel(
+    state: AppState,
+    modifier: Modifier = Modifier,
+    onSettings: (() -> Unit)? = null,
+    onPicked: () -> Unit = {},
+) {
     val j = LocalJ.current
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         JCard(Modifier.fillMaxWidth()) {
@@ -103,6 +110,23 @@ fun FolderPanel(state: AppState, modifier: Modifier = Modifier, onPicked: () -> 
             contentAlignment = Alignment.Center,
         ) {
             Text("+ Konto hinzufügen", color = j.text, fontSize = 13.sp)
+        }
+
+        if (onSettings != null) {
+            JCard(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onSettings)
+                        .semantics { role = Role.Button }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.Outlined.Settings, contentDescription = null, tint = j.text, modifier = Modifier.size(20.dp))
+                    Text("Einstellungen", fontSize = 14.sp, color = j.text, fontWeight = FontWeight.Medium)
+                }
+            }
         }
     }
 }

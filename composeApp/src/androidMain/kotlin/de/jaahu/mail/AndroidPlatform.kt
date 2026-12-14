@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import de.jaahu.mail.data.FileStorage
+import de.jaahu.mail.data.ImageFetcher
 import de.jaahu.mail.data.JakartaMailService
 import de.jaahu.mail.data.MailService
 import de.jaahu.mail.data.Platform
@@ -24,7 +25,7 @@ import java.security.KeyStore
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
-class AndroidPlatform(context: Context) : Platform {
+class AndroidPlatform private constructor(context: Context) : Platform {
 
     private val ctx = context.applicationContext
 
@@ -37,6 +38,8 @@ class AndroidPlatform(context: Context) : Platform {
     override val supportsUpdates: Boolean = true
     override val needsUpdateToken: Boolean = true
     override val updateHint: String = "Die neue Version wird geladen und zur Installation angeboten"
+
+    override suspend fun loadImage(url: String): ByteArray? = ImageFetcher.load(url)
 
     override suspend fun checkForUpdate(): UpdateResult = withContext(Dispatchers.IO) { updater.check() }
 
@@ -92,7 +95,16 @@ class AndroidPlatform(context: Context) : Platform {
         runCatching { ctx.startActivity(Intent.createChooser(intent, "Öffnen mit").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
-    private companion object {
-        const val KEY_ALIAS = "jaahu_secrets"
+    companion object {
+        private const val KEY_ALIAS = "jaahu_secrets"
+
+        @Volatile
+        private var instance: AndroidPlatform? = null
+
+        /** Eine gemeinsame Instanz für App und Hintergrunddienst. */
+        fun get(context: Context): AndroidPlatform =
+            instance ?: synchronized(this) {
+                instance ?: AndroidPlatform(context.applicationContext).also { instance = it }
+            }
     }
 }

@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import de.jaahu.mail.data.NewMail
+import de.jaahu.mail.data.NewMailTracker
 import de.jaahu.mail.data.Platform
 import de.jaahu.mail.data.UPDATE_TOKEN_KEY
 import de.jaahu.mail.data.UpdateResult
@@ -20,6 +22,7 @@ import de.jaahu.mail.model.AttachmentInfo
 import de.jaahu.mail.model.Draft
 import de.jaahu.mail.model.FolderInfo
 import de.jaahu.mail.model.FolderRole
+import de.jaahu.mail.model.MailCache
 import de.jaahu.mail.model.MailDetail
 import de.jaahu.mail.model.MailRef
 import de.jaahu.mail.model.MailSummary
@@ -52,6 +55,15 @@ sealed interface Selection {
 }
 
 enum class ComposeKind { NEW, REPLY, REPLY_ALL, FORWARD }
+
+/** Was beim Wischen über eine Mail passiert. */
+enum class SwipeAction(val label: String, val removesMail: Boolean) {
+    READ("Gelesen/Ungelesen", false),
+    FLAG("Markieren", false),
+    ARCHIVE("Archivieren", true),
+    DELETE("Löschen", true),
+    NONE("Nichts", false),
+}
 
 class ComposeState(
     val id: String,
@@ -111,6 +123,17 @@ class AppState(val platform: Platform) {
         private set
     var theme by mutableStateOf("hell")
         private set
+    var swipeLeft by mutableStateOf(SwipeAction.ARCHIVE)
+        private set
+    var swipeRight by mutableStateOf(SwipeAction.NONE)
+        private set
+    var notificationsOn by mutableStateOf(true)
+        private set
+    var remoteImages by mutableStateOf(true)
+        private set
+    /** Schriftgröße beim Lesen (Zwei-Finger-Zoom), 0.8 … 2.0 */
+    var textScale by mutableStateOf(1f)
+        private set
     var selection by mutableStateOf<Selection>(Selection.Unified(UnifiedKind.INBOX))
         private set
     var loading by mutableStateOf(false)
@@ -118,6 +141,8 @@ class AppState(val platform: Platform) {
     var detailLoading by mutableStateOf(false)
         private set
     var selectedRef by mutableStateOf<MailRef?>(null)
+    /** Mails, bei denen externe Bilder ausnahmsweise geladen werden sollen. */
+    val remoteAllowed = mutableStateListOf<MailRef>()
     var wide by mutableStateOf(true)
 
     // Filter
@@ -162,7 +187,14 @@ class AppState(val platform: Platform) {
         if (started) return
         started = true
         platform.storage.read(SETTINGS)?.let { text ->
-            runCatching { json.decodeFromString<Settings>(text) }.getOrNull()?.let { theme = it.theme }
+            runCatching { json.decodeFromString<Settings>(text) }.getOrNull()?.let { st ->
+                theme = st.theme
+                swipeLeft = SwipeAction.entries.firstOrNull { it.name == st.swipeLeft } ?: SwipeAction.ARCHIVE
+                swipeRight = SwipeAction.entries.firstOrNull { it.name == st.swipeRight } ?: SwipeAction.NONE
+                textScale = st.textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
+                notificationsOn = st.notifications
+                remoteImages = st.remoteImages
+            }
         }
         platform.storage.read(ACCOUNTS)?.let { text ->
             runCatching { json.decodeFromString<List<Account>>(text) }.getOrNull()?.let { accounts.addAll(it) }
@@ -170,6 +202,7 @@ class AppState(val platform: Platform) {
         if (platform.needsUpdateToken) {
             hasUpdateToken = !platform.storage.getSecret(UPDATE_TOKEN_KEY).isNullOrBlank()
         }
+        loadCache()
         loaded = true
         if (accounts.isNotEmpty()) refresh()
         scope.launch {
@@ -242,6 +275,54 @@ class AppState(val platform: Platform) {
 
     // ---------- Laden ----------
 
+    // ---------- Zwischenspeicher ----------
+
+    private val tracker = NewMailTracker(platform.storage)
+    private var cache = MailCache()
+    private var cacheJob: Job? = null
+
+    private fun cacheKey(sel: Selection): String = when (sel) {
+        is Selection.Unified -> "unified:${sel.kind.name}"
+        is Selection.Folder -> "folder:${sel.accountId}:${sel.fullName}"
+    }
+
+    private fun loadCache() {
+        val text = platform.storage.read(CACHE) ?: return
+        val c = runCatching { json.decodeFromString<MailCache>(text) }.getOrNull() ?: return
+        val ids = accounts.map { it.id }.toSet()
+        cache = MailCache(
+            lists = c.lists.mapValues { (_, list) -> list.filter { it.ref.accountId in ids } },
+            folders = c.folders.filterKeys { it in ids },
+        )
+        folders.putAll(cache.folders)
+        messages = cache.lists[cacheKey(selection)].orEmpty()
+    }
+
+    /** Merkt sich die aktuelle Liste und die Ordner (gebündelt, kurz verzögert). */
+    private fun rememberInCache(key: String? = null, list: List<MailSummary>? = null) {
+        if (key != null && list != null) {
+            val lists = cache.lists.toMutableMap()
+            lists.remove(key)
+            lists[key] = list.take(CACHE_PER_LIST)
+            // nur die zuletzt benutzten Ansichten behalten
+            val trimmed = lists.entries.toList().takeLast(CACHE_LISTS).associate { it.key to it.value }
+            cache = cache.copy(lists = trimmed)
+        }
+        cache = cache.copy(folders = folders.toMap())
+        cacheJob?.cancel()
+        cacheJob = scope.launch {
+            delay(1500)
+            val text = json.encodeToString(cache)
+            platform.storage.write(CACHE, text)
+        }
+    }
+
+    private fun reportNewMail(a: Account, inbox: List<MailSummary>) {
+        val fresh = tracker.fresh(a.id, inbox)
+        if (fresh.isEmpty() || !notificationsOn) return
+        platform.notifyNewMail(fresh.take(5).map { NewMail(a.id, a.label, it.fromName, it.subject) })
+    }
+
     fun refresh(quiet: Boolean = false) {
         scope.launch {
             accounts.toList().map { a ->
@@ -254,6 +335,7 @@ class AppState(val platform: Platform) {
     private suspend fun reloadFolders(a: Account, quiet: Boolean) {
         try {
             folders[a.id] = platform.mail.folders(a, password(a))
+            rememberInCache()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -263,20 +345,25 @@ class AppState(val platform: Platform) {
 
     fun loadMessages(quiet: Boolean = false) {
         loadJob?.cancel()
+        val sel = selection
+        val key = cacheKey(sel)
+        val previous = messages
         loadJob = scope.launch {
             if (!quiet) loading = true
             try {
-                val result = when (val sel = selection) {
+                val result = when (sel) {
                     is Selection.Unified -> {
                         val all = accounts.toList().map { a ->
                             async {
                                 try {
                                     platform.mail.messages(a, password(a), "INBOX", UNIFIED_LIMIT)
+                                        .also { reportNewMail(a, it) }
                                 } catch (e: CancellationException) {
                                     throw e
                                 } catch (e: Throwable) {
                                     if (!quiet) toast("${a.label}: ${e.message}")
-                                    emptyList()
+                                    // Bei Fehlern die bisherigen Mails dieses Kontos stehen lassen.
+                                    previous.filter { it.ref.accountId == a.id }
                                 }
                             }
                         }.awaitAll().flatten().sortedByDescending { it.date }
@@ -291,7 +378,8 @@ class AppState(val platform: Platform) {
                         if (a == null) emptyList() else platform.mail.messages(a, password(a), sel.fullName, FOLDER_LIMIT)
                     }
                 }
-                messages = result
+                if (selection == sel) messages = result
+                rememberInCache(key, result)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -337,7 +425,7 @@ class AppState(val platform: Platform) {
         selection = sel
         selectedRef = null
         activeTab = MailboxTab
-        messages = emptyList()
+        messages = cache.lists[cacheKey(sel)].orEmpty()
         loadMessages()
     }
 
@@ -601,6 +689,7 @@ class AppState(val platform: Platform) {
 
     fun removeAccount(id: String) {
         accounts.removeAll { it.id == id }
+        tracker.forget(id)
         platform.storage.setSecret("pw_$id", null)
         platform.mail.disconnect(id)
         folders.remove(id)
@@ -617,7 +706,79 @@ class AppState(val platform: Platform) {
 
     fun changeTheme(key: String) {
         theme = key
-        platform.storage.write(SETTINGS, json.encodeToString(Settings(theme = key)))
+        saveSettings()
+    }
+
+    fun changeSwipe(left: SwipeAction? = null, right: SwipeAction? = null) {
+        left?.let { swipeLeft = it }
+        right?.let { swipeRight = it }
+        saveSettings()
+    }
+
+    fun changeNotifications(on: Boolean) {
+        notificationsOn = on
+        saveSettings()
+    }
+
+    fun changeRemoteImages(on: Boolean) {
+        remoteImages = on
+        saveSettings()
+    }
+
+    fun changeTextScale(scale: Float, persist: Boolean) {
+        textScale = scale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
+        if (persist) saveSettings()
+    }
+
+    private fun saveSettings() {
+        val st = Settings(
+            theme = theme, swipeLeft = swipeLeft.name, swipeRight = swipeRight.name, textScale = textScale,
+            notifications = notificationsOn, remoteImages = remoteImages,
+        )
+        platform.storage.write(SETTINGS, json.encodeToString(st))
+    }
+
+    // ---------- Gesten ----------
+
+    /** Führt die Wisch-Aktion aus. */
+    fun performSwipe(m: MailSummary, action: SwipeAction) {
+        when (action) {
+            SwipeAction.READ -> toggleSeen(m)
+            SwipeAction.FLAG -> toggleFlag(m)
+            SwipeAction.ARCHIVE -> archive(m)
+            SwipeAction.DELETE -> delete(m)
+            SwipeAction.NONE -> Unit
+        }
+    }
+
+    /** Zur nächsten (+1, ältere) oder vorigen (-1, neuere) Mail der Liste blättern. */
+    fun openAdjacent(direction: Int): Boolean {
+        val list = visibleMessages
+        val index = list.indexOfFirst { it.ref == selectedRef }
+        val target = list.getOrNull(index + direction) ?: return false
+        if (index < 0) return false
+        open(target)
+        return true
+    }
+
+    /** Antworten/Weiterleiten direkt aus der Liste – lädt die Mail bei Bedarf vorher. */
+    fun composeFor(m: MailSummary, kind: ComposeKind) {
+        if (details[m.ref] != null) {
+            compose(kind, m.ref)
+            return
+        }
+        val a = account(m.ref.accountId) ?: return
+        scope.launch {
+            try {
+                details[m.ref] = platform.mail.detail(a, password(a), m.ref)
+                updateSummary(m.ref) { it.copy(seen = true) }
+                compose(kind, m.ref)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                toast(e)
+            }
+        }
     }
 
     // ---------- Meldungen ----------
@@ -634,10 +795,15 @@ class AppState(val platform: Platform) {
     private companion object {
         const val SETTINGS = "settings.json"
         const val ACCOUNTS = "accounts.json"
+        const val CACHE = "mail_cache.json"
+        const val CACHE_PER_LIST = 100
+        const val CACHE_LISTS = 12
         const val UNIFIED_LIMIT = 60
         const val FOLDER_LIMIT = 100
         const val AUTO_REFRESH_MS = 180_000L
         const val UPDATE_FIRST_CHECK_MS = 8_000L
+        const val MIN_TEXT_SCALE = 0.8f
+        const val MAX_TEXT_SCALE = 2.0f
         const val UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000L
     }
 }

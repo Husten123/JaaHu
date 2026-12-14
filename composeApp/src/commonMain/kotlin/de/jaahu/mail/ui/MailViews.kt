@@ -48,7 +48,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import de.jaahu.mail.AppState
+import de.jaahu.mail.data.BodyBlock
+import de.jaahu.mail.data.htmlToBlocks
 import de.jaahu.mail.data.formatFullDate
 import de.jaahu.mail.data.formatListDate
 import de.jaahu.mail.data.formatSize
@@ -156,7 +168,7 @@ private fun MailRowDesktop(
 // ---------------- Handy: Mailzeile ----------------
 
 @Composable
-fun MailRowPhone(m: MailSummary, sentView: Boolean, onClick: () -> Unit) {
+fun MailRowPhone(m: MailSummary, sentView: Boolean, onClick: (() -> Unit)?) {
     val j = LocalJ.current
     val weight = if (m.seen) FontWeight.Normal else FontWeight.Bold
     val name = if (sentView) "An: ${m.toName}" else m.fromName
@@ -164,7 +176,7 @@ fun MailRowPhone(m: MailSummary, sentView: Boolean, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -193,7 +205,14 @@ fun MailRowPhone(m: MailSummary, sentView: Boolean, onClick: () -> Unit) {
 // ---------------- Lesen ----------------
 
 @Composable
-fun MailReader(state: AppState, ref: MailRef, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun MailReader(
+    state: AppState,
+    ref: MailRef,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    bodyModifier: Modifier = Modifier,
+    onSubjectDoubleTap: (() -> Unit)? = null,
+) {
     val j = LocalJ.current
     val detail = state.details[ref]
     val summary = state.summaryFor(ref)
@@ -219,8 +238,15 @@ fun MailReader(state: AppState, ref: MailRef, modifier: Modifier = Modifier, com
             Modifier.fillMaxWidth().padding(start = hPad, end = hPad, top = 22.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SelectionContainer {
-                Text(s.subject, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = j.text, lineHeight = 28.sp)
+            if (onSubjectDoubleTap != null) {
+                Text(
+                    s.subject, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = j.text, lineHeight = 28.sp,
+                    modifier = Modifier.pointerInput(ref) { detectTapGestures(onDoubleTap = { onSubjectDoubleTap() }) },
+                )
+            } else {
+                SelectionContainer {
+                    Text(s.subject, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = j.text, lineHeight = 28.sp)
+                }
             }
             HeaderLine("Von", if (s.fromAddress.isNotBlank() && s.fromAddress != s.fromName) "${s.fromName} <${s.fromAddress}>" else s.fromName,
                 right = listOfNotNull(account?.label, folderName).joinToString(" · ").takeIf { !compact })
@@ -238,12 +264,38 @@ fun MailReader(state: AppState, ref: MailRef, modifier: Modifier = Modifier, com
             Modifier.fillMaxWidth().padding(horizontal = hPad, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            SelectionContainer {
-                Text(
-                    detail.body.ifBlank { "(Diese Nachricht hat keinen Text.)" },
-                    fontSize = 15.sp, lineHeight = 24.sp, color = j.text,
-                    modifier = Modifier.widthIn(max = 720.dp),
-                )
+            val scale = state.textScale
+            val blocks = remember(detail) {
+                detail.html?.takeIf { it.contains("<img", ignoreCase = true) }?.let(::htmlToBlocks)
+                    ?.takeIf { list -> list.any { it is BodyBlock.Image } }
+            }
+            if (blocks == null) {
+                SelectionContainer(bodyModifier) {
+                    Text(
+                        detail.body.ifBlank { "(Diese Nachricht hat keinen Text.)" },
+                        fontSize = (15 * scale).sp, lineHeight = (24 * scale).sp, color = j.text,
+                        modifier = Modifier.widthIn(max = 720.dp),
+                    )
+                }
+            } else {
+                val hasRemote = blocks.any { it is BodyBlock.Image && it.src.startsWith("http", ignoreCase = true) }
+                val allowRemote = state.remoteImages || ref in state.remoteAllowed
+                if (hasRemote && !allowRemote) {
+                    SoftButton("Externe Bilder anzeigen", height = 36.dp) { state.remoteAllowed.add(ref) }
+                }
+                Column(bodyModifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    blocks.forEach { block ->
+                        when (block) {
+                            is BodyBlock.Text -> SelectionContainer {
+                                Text(
+                                    block.text, fontSize = (15 * scale).sp, lineHeight = (24 * scale).sp, color = j.text,
+                                    modifier = Modifier.widthIn(max = 720.dp),
+                                )
+                            }
+                            is BodyBlock.Image -> MailImage(state, block, detail.inlineImages, allowRemote)
+                        }
+                    }
+                }
             }
             detail.attachments.forEach { att ->
                 Row(
@@ -275,6 +327,36 @@ fun MailReader(state: AppState, ref: MailRef, modifier: Modifier = Modifier, com
             Spacer(Modifier.height(8.dp))
         }
     }
+}
+
+/** Ein Bild aus der Mail: eingebettet (cid:), data: oder aus dem Internet. */
+@Composable
+private fun MailImage(state: AppState, block: BodyBlock.Image, inline: Map<String, ByteArray>, allowRemote: Boolean) {
+    val bitmap by produceState<ImageBitmap?>(null, block.src, allowRemote) {
+        val src = block.src
+        val bytes = when {
+            src.startsWith("cid:", ignoreCase = true) ->
+                inline[src.substring(4).trim().removePrefix("<").removeSuffix(">")]
+            src.startsWith("data:", ignoreCase = true) -> state.platform.loadImage(src)
+            src.startsWith("http", ignoreCase = true) || src.startsWith("//") ->
+                if (allowRemote) state.platform.loadImage(src) else null
+            else -> null
+        }
+        value = bytes?.let(::decodeImage)
+    }
+    val img = bitmap ?: return
+    if (img.width <= 3 && img.height <= 3) return // Zählpixel
+    val natural = with(LocalDensity.current) { img.width.toDp() }
+    Image(
+        bitmap = img,
+        contentDescription = block.alt.ifBlank { null },
+        contentScale = ContentScale.Fit,
+        modifier = Modifier
+            .widthIn(max = natural.coerceAtMost(720.dp))
+            .fillMaxWidth()
+            .aspectRatio(img.width.toFloat() / img.height.coerceAtLeast(1))
+            .clip(RoundedCornerShape(8.dp)),
+    )
 }
 
 @Composable

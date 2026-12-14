@@ -1,6 +1,8 @@
 package de.jaahu.mail.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import de.jaahu.mail.model.OutAttachment
 import java.awt.FileDialog
 import java.awt.Frame
@@ -27,3 +29,6 @@ actual fun rememberAttachmentPicker(onPicked: (List<OutAttachment>) -> Unit): ()
     }
     if (picked.isNotEmpty()) onPicked(picked)
 }
+
+actual fun decodeImage(bytes: ByteArray): ImageBitmap? =
+    runCatching { org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()

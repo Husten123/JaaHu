@@ -1,4 +1,4 @@
-# JaaHu 0.1.2
+# JaaHu 0.2.0
 
 Eigenes E-Mail-Programm im Unified-Look für **Linux (Bazzite)** und **Android**, aus einem gemeinsamen Kotlin-Projekt (Compose Multiplatform).
 
@@ -16,12 +16,28 @@ Eigenes E-Mail-Programm im Unified-Look für **Linux (Bazzite)** und **Android**
 - Holt alle 3 Minuten automatisch neue Mails, solange die App offen ist.
 - Passwörter werden **verschlüsselt nur auf dem Gerät** gespeichert (Android-Keystore bzw. Schlüsseldatei am PC).
 
-## Grenzen von 0.1.0 (kommt später)
+## Neu in 0.2.0
 
-- HTML-Mails werden als gut lesbarer Text angezeigt, noch ohne Bilder und Formatierung.
-- Keine Benachrichtigungen, wenn die App geschlossen ist.
+- **Bilder in Mails** (PC und Handy): eingebettete Bilder und Bilder aus dem Internet; Zählpixel werden ausgeblendet. In den Einstellungen abschaltbar („Bilder aus dem Internet laden“).
+- **Letzte Mails sofort da:** Beim Start stehen die Mails der letzten Sitzung sofort in der Liste, neue werden im Hintergrund abgerufen.
+- **Benachrichtigungen:** PC, solange JaaHu offen ist; Handy etwa alle 15 Minuten auch bei geschlossener App.
+- **Handy ohne untere Leiste:** Ordner und Einstellungen im Seitenmenü (Wischen nach rechts oder ☰).
+- **Gesten am Handy:**
+  - Mail nach links wischen → Archivieren (einstellbar)
+  - Mail nach rechts wischen → Seitenmenü (oder eigene Aktion einstellen)
+  - Mail lange drücken → Schnellmenü (Antworten, Weiterleiten, Markieren, Archivieren, Löschen)
+  - Liste nach unten ziehen → neue Mails abrufen
+  - Auf die Überschrift tippen → nach oben springen
+  - Beim Lesen nach links/rechts wischen → nächste/vorige Mail
+  - Beim Lesen mit zwei Fingern zoomen → Schriftgröße
+  - Doppeltipp auf den Betreff → Mail markieren
+
+## Grenzen (kommt später)
+
+- HTML-Mails werden als Text mit Bildern angezeigt, ohne die genaue Formatierung des Absenders.
+- PC: keine Benachrichtigungen, wenn JaaHu geschlossen ist.
 - Pro Ordner werden die neuesten 100 Mails geladen, für „Alle Konten“ je Konto die neuesten 60.
-- Entwürfe werden noch nicht gespeichert, und es gibt keinen Offline-Speicher.
+- Entwürfe werden noch nicht gespeichert.
 - Kontakte und Kalender gibt es noch nicht.
 
 ---

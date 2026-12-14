@@ -1,8 +1,10 @@
 package de.jaahu.mail
 
 import de.jaahu.mail.data.FileStorage
+import de.jaahu.mail.data.ImageFetcher
 import de.jaahu.mail.data.JakartaMailService
 import de.jaahu.mail.data.MailService
+import de.jaahu.mail.data.NewMail
 import de.jaahu.mail.data.Platform
 import de.jaahu.mail.data.Storage
 import de.jaahu.mail.data.UpdateResult
@@ -58,9 +60,27 @@ class DesktopPlatform : Platform {
 
     override val updateHint: String = "JaaHu startet nach dem Update automatisch neu"
 
+    override suspend fun loadImage(url: String): ByteArray? = ImageFetcher.load(url)
+
     override suspend fun checkForUpdate(): UpdateResult = withContext(Dispatchers.IO) { updater.check() }
 
     override suspend fun startUpdate() = updater.start()
+
+    /** Desktop-Benachrichtigung über notify-send (KDE/GNOME auf Bazzite). */
+    override fun notifyNewMail(mails: List<NewMail>) {
+        if (mails.isEmpty()) return
+        val (title, body) = if (mails.size == 1) {
+            val m = mails.first()
+            "Neue Mail von ${m.from}" to "${m.subject}\n${m.accountLabel}"
+        } else {
+            "${mails.size} neue Mails" to mails.joinToString("\n") { "${it.from}: ${it.subject}" }
+        }
+        runCatching {
+            ProcessBuilder("notify-send", "-a", "JaaHu", "-i", "jaahu", "-c", "email.arrived", title, body)
+                .redirectErrorStream(true)
+                .start()
+        }
+    }
 
     override fun openFile(path: String) {
         val ok = runCatching { ProcessBuilder("xdg-open", path).start() }.isSuccess

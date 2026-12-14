@@ -1,6 +1,9 @@
 package de.jaahu.mail.ui
 
+import android.graphics.BitmapFactory
 import android.provider.OpenableColumns
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,3 +37,13 @@ actual fun rememberAttachmentPicker(onPicked: (List<OutAttachment>) -> Unit): ()
     }
     return { launcher.launch(arrayOf("*/*")) }
 }
+
+actual fun decodeImage(bytes: ByteArray): ImageBitmap? = runCatching {
+    // Sehr große Bilder verkleinert laden, damit der Speicher reicht.
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sample = 1
+    while (bounds.outWidth / sample > 2400 || bounds.outHeight / sample > 4000) sample *= 2
+    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
+}.getOrNull()

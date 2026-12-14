@@ -49,7 +49,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import de.jaahu.mail.AppState
+import de.jaahu.mail.SwipeAction
 import de.jaahu.mail.data.Presets
 import de.jaahu.mail.model.Provider
 import de.jaahu.mail.model.Security
@@ -238,6 +243,39 @@ fun SettingsDialog(state: AppState) {
             }
         }
 
+        Text("Allgemein", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = j.text)
+        SwitchRow(
+            "Benachrichtigungen bei neuen Mails",
+            if (state.wide) "Solange JaaHu geöffnet ist" else "Prüft etwa alle 15 Minuten, auch wenn JaaHu geschlossen ist",
+            state.notificationsOn,
+        ) { state.changeNotifications(it) }
+        SwitchRow(
+            "Bilder aus dem Internet laden",
+            "Aus: Bilder erst nach Tippen auf „Externe Bilder anzeigen“ (schützt vor Zählpixeln)",
+            state.remoteImages,
+        ) { state.changeRemoteImages(it) }
+
+        if (!state.wide) {
+            Text("Gesten", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = j.text)
+            SwipeChoice("Mail nach links wischen", state.swipeLeft) { state.changeSwipe(left = it) }
+            SwipeChoice("Mail nach rechts wischen", state.swipeRight) { state.changeSwipe(right = it) }
+            Text(
+                "Steht „nach rechts“ auf „Nichts“, öffnet das Wischen nach rechts das Seitenmenü.",
+                fontSize = 12.sp, color = j.muted, lineHeight = 17.sp,
+            )
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(j.cardAlt).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                GestureHelp.forEach { (gesture, effect) ->
+                    Column {
+                        Text(gesture, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = j.text)
+                        Text(effect, fontSize = 12.sp, color = j.muted, lineHeight = 17.sp)
+                    }
+                }
+            }
+        }
+
         Text("Konten", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = j.text)
         if (state.accounts.isEmpty()) {
             Text("Noch kein Konto eingerichtet.", color = j.muted, fontSize = 13.sp)
@@ -287,7 +325,7 @@ fun SettingsDialog(state: AppState) {
 
         Spacer(Modifier.height(4.dp))
         Text(
-            "JaaHu 0.1.2 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
+            "JaaHu 0.2.0 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
             fontSize = 12.sp, color = j.muted,
         )
     }
@@ -338,6 +376,40 @@ private fun UpdateTokenField(state: AppState) {
                 state.saveUpdateToken(token)
                 token = ""
                 editing = false
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val j = LocalJ.current
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onChange(!checked) }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 14.sp, color = j.text)
+            Text(subtitle, fontSize = 12.sp, color = j.muted, lineHeight = 17.sp)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = j.accent, checkedThumbColor = Color.White),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SwipeChoice(title: String, current: SwipeAction, onPick: (SwipeAction) -> Unit) {
+    val j = LocalJ.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, fontSize = 13.sp, color = j.text)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SwipeAction.entries.forEach { action ->
+                Pill(action.label, current == action, height = 32.dp, fontSize = 13, strongActive = true) { onPick(action) }
             }
         }
     }

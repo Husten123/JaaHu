@@ -78,3 +78,45 @@ fun formatSize(bytes: Int): String = when {
         "${tenth / 10},${tenth % 10} MB"
     }
 }
+
+/** Teil eines Mailtextes: Text oder Bild. */
+sealed interface BodyBlock {
+    data class Text(val text: String) : BodyBlock
+    data class Image(val src: String, val alt: String) : BodyBlock
+}
+
+private fun htmlAttr(tag: String, name: String): String? {
+    val m = Regex("(?is)(?<![\\w-])$name\\s*=\\s*(\"([^\"]*)\"|'([^']*)'|([^\\s>]+))").find(tag) ?: return null
+    return (m.groups[2] ?: m.groups[3] ?: m.groups[4])?.value?.replace("&amp;", "&")?.trim()
+}
+
+/** Zerlegt eine HTML-Mail in Text- und Bildteile. Winzige Bilder (Zählpixel) werden weggelassen. */
+fun htmlToBlocks(html: String): List<BodyBlock> {
+    val images = mutableListOf<BodyBlock.Image>()
+    val cleaned = Regex("(?is)<(script|style|head|title)[^>]*>.*?</\\1\\s*>").replace(html, "")
+    val marked = Regex("(?is)<img\\b[^>]*>").replace(cleaned) { m ->
+        val tag = m.value
+        val src = htmlAttr(tag, "src")
+        val w = htmlAttr(tag, "width")?.filter(Char::isDigit)?.toIntOrNull()
+        val h = htmlAttr(tag, "height")?.filter(Char::isDigit)?.toIntOrNull()
+        val hidden = tag.contains("display:none", ignoreCase = true) || tag.contains("display: none", ignoreCase = true)
+        if (src.isNullOrBlank() || hidden || (w != null && w <= 2) || (h != null && h <= 2)) {
+            " "
+        } else {
+            images += BodyBlock.Image(src, htmlAttr(tag, "alt").orEmpty())
+            "\n\u27E6IMG${images.size - 1}\u27E7\n"
+        }
+    }
+    val text = htmlToText(marked)
+    val blocks = mutableListOf<BodyBlock>()
+    var last = 0
+    Regex("\u27E6IMG(\\d+)\u27E7").findAll(text).forEach { m ->
+        val before = text.substring(last, m.range.first).trim()
+        if (before.isNotEmpty()) blocks += BodyBlock.Text(before)
+        images.getOrNull(m.groupValues[1].toInt())?.let { blocks += it }
+        last = m.range.last + 1
+    }
+    val rest = text.substring(last).trim()
+    if (rest.isNotEmpty()) blocks += BodyBlock.Text(rest)
+    return blocks
+}

@@ -34,10 +34,24 @@ data class Account(
 @Serializable
 data class Settings(
     val theme: String = "hell",
+    val swipeLeft: String = "ARCHIVE",
+    val swipeRight: String = "NONE",
+    val textScale: Float = 1f,
+    val notifications: Boolean = true,
+    val remoteImages: Boolean = true,
 )
 
+/** Zwischenspeicher, damit beim Start sofort die letzten Mails und Ordner da sind. */
+@Serializable
+data class MailCache(
+    val lists: Map<String, List<MailSummary>> = emptyMap(),
+    val folders: Map<String, List<FolderInfo>> = emptyMap(),
+)
+
+@Serializable
 enum class FolderRole { INBOX, SENT, DRAFTS, TRASH, JUNK, ARCHIVE, ALL, FLAGGED, OTHER }
 
+@Serializable
 data class FolderInfo(
     val accountId: String,
     val fullName: String,
@@ -47,12 +61,14 @@ data class FolderInfo(
     val depth: Int,
 )
 
+@Serializable
 data class MailRef(
     val accountId: String,
     val folder: String,
     val uid: Long,
 )
 
+@Serializable
 data class MailSummary(
     val ref: MailRef,
     val fromName: String,
@@ -82,6 +98,10 @@ data class MailDetail(
     val body: String,
     val attachments: List<AttachmentInfo>,
     val references: String?,
+    /** HTML-Fassung der Mail (für Bilder), falls vorhanden. */
+    val html: String? = null,
+    /** Eingebettete Bilder: Content-ID (ohne <>) → Bilddaten. */
+    val inlineImages: Map<String, ByteArray> = emptyMap(),
 )
 
 class OutAttachment(

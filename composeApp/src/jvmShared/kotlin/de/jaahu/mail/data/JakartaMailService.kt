@@ -47,6 +47,11 @@ import java.util.concurrent.ConcurrentHashMap
 /** IMAP/SMTP über Jakarta Mail (Angus). Läuft auf Android und am PC. */
 class JakartaMailService : MailService {
 
+    private companion object {
+        const val MAX_INLINE_ONE = 4 * 1024 * 1024
+        const val MAX_INLINE_TOTAL = 12 * 1024 * 1024
+    }
+
     private val stores = ConcurrentHashMap<String, Store>()
     private val locks = ConcurrentHashMap<String, Mutex>()
 
@@ -293,6 +298,8 @@ class JakartaMailService : MailService {
         var text: String? = null
         var html: String? = null
         val attachments = mutableListOf<AttachmentInfo>()
+        val inline = mutableMapOf<String, ByteArray>()
+        var inlineBytes = 0
     }
 
     private fun walk(p: Part, path: List<Int>, out: Parsed) {
@@ -302,6 +309,15 @@ class JakartaMailService : MailService {
             p.isMimeType("multipart/*") -> {
                 val mp = p.content as Multipart
                 for (i in 0 until mp.count) walk(mp.getBodyPart(i), path + i, out)
+            }
+            p.isMimeType("image/*") && !Part.ATTACHMENT.equals(disposition, ignoreCase = true) &&
+                contentId(p) != null && out.inlineBytes < MAX_INLINE_TOTAL -> {
+                // eingebettetes Bild (cid:) für die Anzeige in der Mail
+                val bytes = runCatching { p.inputStream.use { it.readBytes() } }.getOrNull()
+                if (bytes != null && bytes.size <= MAX_INLINE_ONE) {
+                    out.inline[contentId(p)!!] = bytes
+                    out.inlineBytes += bytes.size
+                }
             }
             p.isMimeType("message/rfc822") -> {
                 out.attachments += AttachmentInfo(fileName ?: "Nachricht.eml", p.size, path)
@@ -313,6 +329,10 @@ class JakartaMailService : MailService {
             p.isMimeType("text/html") && out.html == null -> out.html = p.content?.toString()
         }
     }
+
+    private fun contentId(p: Part): String? =
+        runCatching { p.getHeader("Content-ID")?.firstOrNull() }.getOrNull()
+            ?.trim()?.removePrefix("<")?.removeSuffix(">")?.takeIf { it.isNotBlank() }
 
     private fun addressText(addrs: Array<Address>?): String =
         addrs.orEmpty().joinToString(", ") { addr ->
@@ -345,6 +365,8 @@ class JakartaMailService : MailService {
                     body = body.replace("\r\n", "\n"),
                     attachments = parsed.attachments,
                     references = m.getHeader("References")?.firstOrNull(),
+                    html = parsed.html,
+                    inlineImages = parsed.inline,
                 )
             } finally {
                 if (f.isOpen) runCatching { f.close(false) }
@@ -410,7 +432,7 @@ class JakartaMailService : MailService {
                 msg.setSubject(draft.subject, "UTF-8")
                 draft.inReplyTo?.let { msg.setHeader("In-Reply-To", it) }
                 draft.references?.let { msg.setHeader("References", it) }
-                msg.setHeader("X-Mailer", "JaaHu 0.1.1")
+                msg.setHeader("X-Mailer", "JaaHu 0.2.0")
                 if (draft.attachments.isEmpty()) {
                     msg.setText(draft.body, "UTF-8")
                 } else {

@@ -58,6 +58,12 @@ interface Platform {
     /** Kurzer Hinweis, was beim Aktualisieren passiert. */
     val updateHint: String get() = ""
     suspend fun checkForUpdate(): UpdateResult = UpdateResult.NotSupported
+
+    /** Zeigt eine Benachrichtigung über neue Mails (PC). Android meldet über den Hintergrunddienst. */
+    fun notifyNewMail(mails: List<NewMail>) {}
+
+    /** Lädt ein Bild aus einer Mail (http(s) oder data:). null, wenn es nicht geht. */
+    suspend fun loadImage(url: String): ByteArray? = null
     /** Lädt und installiert das Update (PC: JaaHu beendet sich und startet neu). */
     suspend fun startUpdate() {}
 }

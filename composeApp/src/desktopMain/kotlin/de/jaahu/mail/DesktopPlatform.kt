@@ -82,6 +82,11 @@ class DesktopPlatform : Platform {
         }
     }
 
+    override fun openUrl(url: String) {
+        val ok = runCatching { ProcessBuilder("xdg-open", url).start() }.isSuccess
+        if (!ok) runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(url)) }
+    }
+
     override fun openFile(path: String) {
         val ok = runCatching { ProcessBuilder("xdg-open", path).start() }.isSuccess
         if (!ok) runCatching { java.awt.Desktop.getDesktop().open(File(path)) }

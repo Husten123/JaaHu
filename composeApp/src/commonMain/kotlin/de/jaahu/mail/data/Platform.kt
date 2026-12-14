@@ -50,6 +50,8 @@ interface Platform {
     val canOpenFiles: Boolean
     suspend fun saveFile(name: String, bytes: ByteArray): SavedFile
     fun openFile(path: String)
+    /** Öffnet einen Link aus einer Mail im Browser (bzw. mailto: im Mailprogramm). */
+    fun openUrl(url: String)
 
     /** true, wenn diese Version sich selbst aktualisieren kann. */
     val supportsUpdates: Boolean get() = false

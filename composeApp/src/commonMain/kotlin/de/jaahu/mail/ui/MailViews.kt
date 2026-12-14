@@ -59,8 +59,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import de.jaahu.mail.AppState
-import de.jaahu.mail.data.BodyBlock
-import de.jaahu.mail.data.htmlToBlocks
+import androidx.compose.foundation.horizontalScroll
+import de.jaahu.mail.data.prepareHtml
+import de.jaahu.mail.model.AttachmentInfo
 import de.jaahu.mail.data.formatFullDate
 import de.jaahu.mail.data.formatListDate
 import de.jaahu.mail.data.formatSize
@@ -233,14 +234,15 @@ fun MailReader(
     val account = state.account(ref.accountId)
     val folderName = state.folders[ref.accountId]?.firstOrNull { it.fullName == ref.folder }?.name ?: ref.folder
     val hPad = if (compact) 20.dp else 28.dp
-    Column(modifier.verticalScroll(rememberScrollState())) {
+
+    val header: @Composable () -> Unit = {
         Column(
-            Modifier.fillMaxWidth().padding(start = hPad, end = hPad, top = 22.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxWidth().padding(start = hPad, end = hPad, top = if (compact) 16.dp else 22.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
         ) {
             if (onSubjectDoubleTap != null) {
                 Text(
-                    s.subject, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = j.text, lineHeight = 28.sp,
+                    s.subject, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = j.text, lineHeight = 26.sp,
                     modifier = Modifier.pointerInput(ref) { detectTapGestures(onDoubleTap = { onSubjectDoubleTap() }) },
                 )
             } else {
@@ -250,113 +252,95 @@ fun MailReader(
             }
             HeaderLine("Von", if (s.fromAddress.isNotBlank() && s.fromAddress != s.fromName) "${s.fromName} <${s.fromAddress}>" else s.fromName,
                 right = listOfNotNull(account?.label, folderName).joinToString(" · ").takeIf { !compact })
-            HeaderLine("An", detail.toText.ifBlank { "–" }, right = formatFullDate(s.date).takeIf { !compact })
-            if (detail.ccText.isNotBlank()) HeaderLine("Cc", detail.ccText, right = null)
-            if (compact) {
+            if (!compact) {
+                HeaderLine("An", detail.toText.ifBlank { "–" }, right = formatFullDate(s.date))
+                if (detail.ccText.isNotBlank()) HeaderLine("Cc", detail.ccText, right = null)
+            } else {
                 Text(
                     listOfNotNull(formatFullDate(s.date), account?.label).joinToString(" · "),
                     fontSize = 12.sp, color = j.muted,
                 )
             }
         }
+    }
+
+    val html = detail.html
+    if (html != null) {
+        // HTML-Mail: wie im Browser darstellen (Layout, Bilder, Spalten bleiben erhalten)
+        val allowRemote = state.remoteImages || ref in state.remoteAllowed
+        val hasRemote = remember(html) { Regex("(?i)<img[^>]+src\\s*=\\s*[\"']?\\s*(https?:)?//").containsMatchIn(html) }
+        val prepared = remember(html, allowRemote) { prepareHtml(html, detail.inlineImages, allowRemote) }
+        Column(modifier) {
+            header()
+            if (detail.attachments.isNotEmpty() || (hasRemote && !allowRemote)) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = hPad).padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (hasRemote && !allowRemote) {
+                        SoftButton("Externe Bilder anzeigen", height = 36.dp) { state.remoteAllowed.add(ref) }
+                    }
+                    detail.attachments.forEach { att -> AttachmentChip(state, ref, att, Modifier.widthIn(max = 280.dp)) }
+                }
+            }
+            HtmlView(
+                html = prepared,
+                allowRemote = allowRemote,
+                onLink = { state.platform.openUrl(it) },
+                modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)),
+            )
+        }
+        return
+    }
+
+    // Text-Mail
+    Column(modifier.verticalScroll(rememberScrollState())) {
+        header()
         HorizontalDivider(color = j.line)
         Column(
             Modifier.fillMaxWidth().padding(horizontal = hPad, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             val scale = state.textScale
-            val blocks = remember(detail) {
-                detail.html?.takeIf { it.contains("<img", ignoreCase = true) }?.let(::htmlToBlocks)
-                    ?.takeIf { list -> list.any { it is BodyBlock.Image } }
+            SelectionContainer(bodyModifier) {
+                Text(
+                    detail.body.ifBlank { "(Diese Nachricht hat keinen Text.)" },
+                    fontSize = (15 * scale).sp, lineHeight = (24 * scale).sp, color = j.text,
+                    modifier = Modifier.widthIn(max = 720.dp),
+                )
             }
-            if (blocks == null) {
-                SelectionContainer(bodyModifier) {
-                    Text(
-                        detail.body.ifBlank { "(Diese Nachricht hat keinen Text.)" },
-                        fontSize = (15 * scale).sp, lineHeight = (24 * scale).sp, color = j.text,
-                        modifier = Modifier.widthIn(max = 720.dp),
-                    )
-                }
-            } else {
-                val hasRemote = blocks.any { it is BodyBlock.Image && it.src.startsWith("http", ignoreCase = true) }
-                val allowRemote = state.remoteImages || ref in state.remoteAllowed
-                if (hasRemote && !allowRemote) {
-                    SoftButton("Externe Bilder anzeigen", height = 36.dp) { state.remoteAllowed.add(ref) }
-                }
-                Column(bodyModifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    blocks.forEach { block ->
-                        when (block) {
-                            is BodyBlock.Text -> SelectionContainer {
-                                Text(
-                                    block.text, fontSize = (15 * scale).sp, lineHeight = (24 * scale).sp, color = j.text,
-                                    modifier = Modifier.widthIn(max = 720.dp),
-                                )
-                            }
-                            is BodyBlock.Image -> MailImage(state, block, detail.inlineImages, allowRemote)
-                        }
-                    }
-                }
-            }
-            detail.attachments.forEach { att ->
-                Row(
-                    Modifier
-                        .widthIn(max = 380.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(j.cardAlt)
-                        .clickable { state.saveAttachment(ref, att) }
-                        .semantics { role = Role.Button }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    val ext = att.name.substringAfterLast('.', "").take(4).uppercase().ifBlank { "DATEI" }
-                    Box(
-                        Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)).background(j.accent),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(ext, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(att.name, fontSize = 13.sp, color = j.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(formatSize(att.size).ifBlank { "Anhang" }, fontSize = 12.sp, color = j.muted)
-                    }
-                    Icon(Icons.Outlined.Download, contentDescription = "Speichern", tint = j.text, modifier = Modifier.size(20.dp))
-                }
-            }
+            detail.attachments.forEach { att -> AttachmentChip(state, ref, att, Modifier.widthIn(max = 380.dp).fillMaxWidth()) }
             Spacer(Modifier.height(8.dp))
         }
     }
 }
 
-/** Ein Bild aus der Mail: eingebettet (cid:), data: oder aus dem Internet. */
 @Composable
-private fun MailImage(state: AppState, block: BodyBlock.Image, inline: Map<String, ByteArray>, allowRemote: Boolean) {
-    val bitmap by produceState<ImageBitmap?>(null, block.src, allowRemote) {
-        val src = block.src
-        val bytes = when {
-            src.startsWith("cid:", ignoreCase = true) ->
-                inline[src.substring(4).trim().removePrefix("<").removeSuffix(">")]
-            src.startsWith("data:", ignoreCase = true) -> state.platform.loadImage(src)
-            src.startsWith("http", ignoreCase = true) || src.startsWith("//") ->
-                if (allowRemote) state.platform.loadImage(src) else null
-            else -> null
+private fun AttachmentChip(state: AppState, ref: MailRef, att: AttachmentInfo, modifier: Modifier) {
+    val j = LocalJ.current
+    Row(
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(j.cardAlt)
+            .clickable { state.saveAttachment(ref, att) }
+            .semantics { role = Role.Button }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val ext = att.name.substringAfterLast('.', "").take(4).uppercase().ifBlank { "DATEI" }
+        Box(
+            Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(j.accent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(ext, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
-        value = bytes?.let(::decodeImage)
+        Column(Modifier.weight(1f, fill = false)) {
+            Text(att.name, fontSize = 13.sp, color = j.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(formatSize(att.size).ifBlank { "Anhang" }, fontSize = 12.sp, color = j.muted)
+        }
+        Icon(Icons.Outlined.Download, contentDescription = "Speichern", tint = j.text, modifier = Modifier.size(20.dp))
     }
-    val img = bitmap ?: return
-    if (img.width <= 3 && img.height <= 3) return // Zählpixel
-    val natural = with(LocalDensity.current) { img.width.toDp() }
-    Image(
-        bitmap = img,
-        contentDescription = block.alt.ifBlank { null },
-        contentScale = ContentScale.Fit,
-        modifier = Modifier
-            .widthIn(max = natural.coerceAtMost(720.dp))
-            .fillMaxWidth()
-            .aspectRatio(img.width.toFloat() / img.height.coerceAtLeast(1))
-            .clip(RoundedCornerShape(8.dp)),
-    )
 }
 
 @Composable

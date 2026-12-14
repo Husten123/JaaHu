@@ -242,6 +242,8 @@ private fun PhoneRead(state: AppState) {
     }
     val current = state.summaryFor(ref)
     var dragX by remember { mutableFloatStateOf(0f) }
+    // Bei HTML-Mails gehört das Wischen der Webansicht (Verschieben beim Zoomen)
+    val isHtml = state.details[ref]?.html != null
 
     Column(
         Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
@@ -279,7 +281,7 @@ private fun PhoneRead(state: AppState) {
                     translationX = dragX * 0.6f
                     alpha = 1f - (abs(dragX) / 1400f).coerceAtMost(0.35f)
                 }
-                .swipeToPage(
+                .then(if (isHtml) Modifier else Modifier.swipeToPage(
                     key = ref,
                     onOffset = { dragX = it },
                     onPage = { dir ->
@@ -289,7 +291,7 @@ private fun PhoneRead(state: AppState) {
                             state.toast(if (dir > 0) "Das war die letzte Mail in der Liste" else "Das ist die neueste Mail")
                         }
                     },
-                ),
+                )),
             radius = 18.dp,
         ) {
             MailReader(

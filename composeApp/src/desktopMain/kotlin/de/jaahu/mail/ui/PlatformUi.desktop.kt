@@ -32,3 +32,48 @@ actual fun rememberAttachmentPicker(onPicked: (List<OutAttachment>) -> Unit): ()
 
 actual fun decodeImage(bytes: ByteArray): ImageBitmap? =
     runCatching { org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()
+
+/** Hält die JavaFX-WebView einer Mail (läuft im JavaFX-Thread). */
+private class FxHolder {
+    var engine: javafx.scene.web.WebEngine? = null
+    var html: String? = null
+
+    fun show(newHtml: String) {
+        if (newHtml == html) return
+        html = newHtml
+        val e = engine ?: return
+        javafx.application.Platform.runLater { e.loadContent(newHtml) }
+    }
+}
+
+@androidx.compose.runtime.Composable
+actual fun HtmlView(html: String, allowRemote: Boolean, onLink: (String) -> Unit, modifier: androidx.compose.ui.Modifier) {
+    val link = androidx.compose.runtime.rememberUpdatedState(onLink)
+    val holder = androidx.compose.runtime.remember { FxHolder() }
+    androidx.compose.ui.awt.SwingPanel(
+        background = androidx.compose.ui.graphics.Color.White,
+        modifier = modifier,
+        factory = {
+            javafx.embed.swing.JFXPanel().also { panel ->
+                javafx.application.Platform.setImplicitExit(false)
+                javafx.application.Platform.runLater {
+                    val view = javafx.scene.web.WebView()
+                    view.isContextMenuEnabled = false
+                    val engine = view.engine
+                    engine.isJavaScriptEnabled = false
+                    engine.locationProperty().addListener { _, _, location ->
+                        if (location != null && (location.startsWith("http") || location.startsWith("mailto:"))) {
+                            link.value(location)
+                            // Mail wieder anzeigen statt der Webseite
+                            holder.html?.let { h -> javafx.application.Platform.runLater { engine.loadContent(h) } }
+                        }
+                    }
+                    holder.engine = engine
+                    panel.scene = javafx.scene.Scene(view)
+                    holder.html?.let { engine.loadContent(it) }
+                }
+            }
+        },
+        update = { holder.show(html) },
+    )
+}

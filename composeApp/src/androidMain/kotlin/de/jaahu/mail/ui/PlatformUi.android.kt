@@ -1,6 +1,12 @@
 package de.jaahu.mail.ui
 
+import android.annotation.SuppressLint
 import android.graphics.BitmapFactory
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
 import android.provider.OpenableColumns
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -47,3 +53,39 @@ actual fun decodeImage(bytes: ByteArray): ImageBitmap? = runCatching {
     val opts = BitmapFactory.Options().apply { inSampleSize = sample }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
 }.getOrNull()
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+actual fun HtmlView(html: String, allowRemote: Boolean, onLink: (String) -> Unit, modifier: Modifier) {
+    val link by rememberUpdatedState(onLink)
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            WebView(ctx).apply {
+                setBackgroundColor(android.graphics.Color.WHITE)
+                settings.javaScriptEnabled = false
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                // Breite Newsletter auf Bildschirmbreite verkleinern, Zoomen mit zwei Fingern erlaubt
+                settings.useWideViewPort = true
+                settings.loadWithOverviewMode = true
+                settings.builtInZoomControls = true
+                settings.displayZoomControls = false
+                settings.textZoom = 100
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                        link(request.url.toString())
+                        return true
+                    }
+                }
+            }
+        },
+        update = { view ->
+            view.settings.blockNetworkImage = !allowRemote
+            if (view.tag != html) {
+                view.tag = html
+                view.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
+            }
+        },
+    )
+}

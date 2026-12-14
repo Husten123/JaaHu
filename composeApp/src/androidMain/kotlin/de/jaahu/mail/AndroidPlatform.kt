@@ -85,6 +85,11 @@ class AndroidPlatform private constructor(context: Context) : Platform {
         }
     }
 
+    override fun openUrl(url: String) {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { ctx.startActivity(intent) }
+    }
+
     override fun openFile(path: String) {
         if (!path.startsWith("content://")) return
         val uri = Uri.parse(path)

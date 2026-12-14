@@ -120,3 +120,43 @@ fun htmlToBlocks(html: String): List<BodyBlock> {
     if (rest.isNotEmpty()) blocks += BodyBlock.Text(rest)
     return blocks
 }
+
+private fun imageMime(bytes: ByteArray): String = when {
+    bytes.size > 3 && bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() -> "image/png"
+    bytes.size > 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() -> "image/jpeg"
+    bytes.size > 3 && bytes[0] == 0x47.toByte() && bytes[1] == 0x49.toByte() -> "image/gif"
+    bytes.size > 11 && bytes[8] == 0x57.toByte() && bytes[9] == 0x45.toByte() -> "image/webp"
+    else -> "image/png"
+}
+
+/**
+ * Bereitet eine HTML-Mail für die Webansicht vor: eingebettete Bilder (cid:) werden direkt
+ * eingesetzt, externe Bilder bei Bedarf gesperrt, und die Mail wird an die Breite angepasst.
+ */
+@OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+fun prepareHtml(html: String, inline: Map<String, ByteArray>, allowRemote: Boolean): String {
+    var s = html
+    s = Regex("(?i)cid:([^\"'\\s>)]+)").replace(s) { m ->
+        val id = m.groupValues[1]
+        val bytes = inline[id] ?: inline.entries.firstOrNull { it.key.equals(id, ignoreCase = true) }?.value
+        if (bytes == null) m.value else "data:${imageMime(bytes)};base64,${kotlin.io.encoding.Base64.Default.encode(bytes)}"
+    }
+    if (!allowRemote) {
+        s = Regex("(?i)(<img\\b[^>]*?\\s)src(\\s*=\\s*[\"']?\\s*(?:https?:)?//)").replace(s) { m ->
+            m.groupValues[1] + "data-jaahu-src" + m.groupValues[2]
+        }
+        s = Regex("(?i)url\\(\\s*([\"']?)\\s*(https?:)?//").replace(s) { "url(${it.groupValues[1]}about:blank#" }
+    }
+    val head = "<meta charset=\"utf-8\">" +
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
+        "<style>html,body{margin:0;padding:0;background:#ffffff;}" +
+        "body{padding:8px;word-wrap:break-word;-webkit-text-size-adjust:100%;}" +
+        "img{max-width:100%;}</style>"
+    val headTag = Regex("(?i)<head[^>]*>").find(s)
+    return when {
+        headTag != null -> s.substring(0, headTag.range.last + 1) + head + s.substring(headTag.range.last + 1)
+        Regex("(?i)<html[^>]*>").containsMatchIn(s) ->
+            Regex("(?i)<html[^>]*>").replaceFirst(s) { it.value + "<head>$head</head>" }
+        else -> "<!DOCTYPE html><html><head>$head</head><body>$s</body></html>"
+    }
+}

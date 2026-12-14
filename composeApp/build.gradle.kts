@@ -9,7 +9,7 @@ plugins {
     id("org.jetbrains.compose")
 }
 
-val appVersion = "0.2.0"
+val appVersion = "0.2.1"
 // Baunummer von GitHub (JAAHU_BUILD). Lokale Builds aus Android Studio bekommen eine kleine
 // versionCode, damit jede GitHub-Version als Update erkannt wird.
 val ciBuild: Int? = System.getenv("JAAHU_BUILD")?.toIntOrNull()
@@ -53,6 +53,10 @@ kotlin {
         }
         desktopMain.dependencies {
             implementation(compose.desktop.currentOs)
+            // JavaFX-WebView zur Anzeige von HTML-Mails (Linux)
+            listOf("base", "graphics", "controls", "media", "web", "swing").forEach { module ->
+                implementation("org.openjfx:javafx-$module:21.0.5:linux") { isTransitive = false }
+            }
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
             mailDeps.forEach { implementation(it) }
         }

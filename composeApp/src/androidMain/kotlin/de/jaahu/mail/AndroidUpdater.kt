@@ -12,7 +12,6 @@ import de.jaahu.mail.data.UPDATE_REPO
 import de.jaahu.mail.data.UPDATE_TOKEN_KEY
 import de.jaahu.mail.data.UpdateResult
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -23,18 +22,17 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.zip.ZipInputStream
 
 /**
- * Sucht auf GitHub nach einem neueren Android-Bau (Artefakt "JaaHu-Android-<Baunummer>"),
- * lädt die APK und öffnet den Android-Installationsdialog.
+ * Sucht im öffentlichen GitHub-Release (Tag "build-<Baunummer>") nach einer neueren APK,
+ * lädt sie und öffnet den Android-Installationsdialog. Ein Schlüssel ist nicht nötig.
  *
  * Baunummer n auf GitHub  ->  versionCode 1000 + n (siehe composeApp/build.gradle.kts).
  */
 class AndroidUpdater(private val ctx: Context, private val storage: Storage) {
 
     private val json = Json { ignoreUnknownKeys = true }
-    private var pendingArtifactId: String? = null
+    private var pendingUrl: String? = null
 
     private fun token(): String? = storage.getSecret(UPDATE_TOKEN_KEY)?.takeIf { it.isNotBlank() }
 
@@ -57,46 +55,34 @@ class AndroidUpdater(private val ctx: Context, private val storage: Storage) {
             }
         }
 
-    fun check(): UpdateResult {
-        val token = token()
-            ?: return UpdateResult.Failed("Für Updates bitte in den Einstellungen den GitHub-Zugangsschlüssel eintragen.")
-        return try {
-            val conn = open("https://api.github.com/repos/$UPDATE_REPO/actions/artifacts?per_page=100", token)
-            val code = conn.responseCode
-            if (code == 401 || code == 403 || code == 404) {
-                conn.disconnect()
-                return UpdateResult.Failed("GitHub-Zugangsschlüssel ungültig oder ohne Zugriff – bitte in den Einstellungen neu eintragen.")
-            }
-            if (code !in 200..299) {
-                conn.disconnect()
-                return UpdateResult.Failed("GitHub antwortet nicht richtig (Fehler $code).")
-            }
+    fun check(): UpdateResult = try {
+        // Öffentliche Releases – ohne Anmeldung. Ein eingetragener Schlüssel wird nur mitgeschickt.
+        val conn = open("https://api.github.com/repos/$UPDATE_REPO/releases/latest", token())
+        conn.setRequestProperty("Accept", "application/vnd.github+json")
+        val code = conn.responseCode
+        if (code == 404) {
+            conn.disconnect()
+            UpdateResult.UpToDate
+        } else if (code !in 200..299) {
+            conn.disconnect()
+            UpdateResult.Failed("GitHub antwortet nicht richtig (Fehler $code).")
+        } else {
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             conn.disconnect()
-
-            val artifacts = json.parseToJsonElement(body).jsonObject["artifacts"]?.jsonArray.orEmpty()
-            val newest = artifacts
-                .map { it.jsonObject }
-                .mapNotNull { a ->
-                    val name = a["name"]?.jsonPrimitive?.content ?: return@mapNotNull null
-                    val build = name.removePrefix("JaaHu-Android-").takeIf { name.startsWith("JaaHu-Android-") }
-                        ?.toIntOrNull() ?: return@mapNotNull null
-                    if (a["expired"]?.jsonPrimitive?.booleanOrNull == true) return@mapNotNull null
-                    Triple(build, a["id"]?.jsonPrimitive?.content ?: return@mapNotNull null, a["created_at"]?.jsonPrimitive?.content)
-                }
-                .maxByOrNull { it.first }
-                ?: return UpdateResult.UpToDate
-
-            val (build, id, created) = newest
-            if (1000L + build > installedVersionCode()) {
-                pendingArtifactId = id
-                UpdateResult.Available("${formatDate(created)} (Bau $build)")
-            } else {
+            val release = json.parseToJsonElement(body).jsonObject
+            val build = release["tag_name"]?.jsonPrimitive?.content?.removePrefix("build-")?.toIntOrNull()
+            val apk = release["assets"]?.jsonArray.orEmpty().map { it.jsonObject }
+                .firstOrNull { it["name"]?.jsonPrimitive?.content?.endsWith(".apk", ignoreCase = true) == true }
+            val url = apk?.get("browser_download_url")?.jsonPrimitive?.content
+            if (build == null || url == null || 1000L + build <= installedVersionCode()) {
                 UpdateResult.UpToDate
+            } else {
+                pendingUrl = url
+                UpdateResult.Available("${formatDate(release["published_at"]?.jsonPrimitive?.content)} (Bau $build)")
             }
-        } catch (e: Exception) {
-            UpdateResult.Failed("Update-Prüfung fehlgeschlagen: ${e.message ?: e::class.simpleName}")
         }
+    } catch (e: Exception) {
+        UpdateResult.Failed("Update-Prüfung fehlgeschlagen: ${e.message ?: e::class.simpleName}")
     }
 
     private fun formatDate(iso: String?): String = runCatching {
@@ -104,43 +90,34 @@ class AndroidUpdater(private val ctx: Context, private val storage: Storage) {
             .format(DateTimeFormatter.ofPattern("d. MMMM yyyy, HH:mm 'Uhr'", Locale.GERMAN))
     }.getOrDefault(iso.orEmpty())
 
-    /** Lädt das Artefakt (ZIP) und packt die APK aus. Läuft im Hintergrund. */
+    /** Lädt die APK aus dem Release. Läuft im Hintergrund. */
     fun download(): File {
-        val id = pendingArtifactId ?: throw MailError("Bitte zuerst nach Updates suchen.")
-        val token = token() ?: throw MailError("Kein GitHub-Zugangsschlüssel eingetragen.")
-
-        // GitHub leitet auf einen Download-Server weiter – dorthin ohne Schlüssel.
-        val first = open("https://api.github.com/repos/$UPDATE_REPO/actions/artifacts/$id/zip", token)
-        val code = first.responseCode
-        val stream = when (code) {
-            in 300..399 -> {
-                val location = first.getHeaderField("Location") ?: throw MailError("Download-Adresse fehlt.")
-                first.disconnect()
-                val second = open(location, null)
-                if (second.responseCode !in 200..299) throw MailError("Download fehlgeschlagen (Fehler ${second.responseCode}).")
-                second.inputStream
-            }
-            in 200..299 -> first.inputStream
-            else -> throw MailError("Download fehlgeschlagen (Fehler $code).")
-        }
-
+        var url = pendingUrl ?: throw MailError("Bitte zuerst nach Updates suchen.")
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val target = File(dir, "JaaHu-update.apk")
-        var found = false
-        ZipInputStream(stream.buffered()).use { zip ->
-            var entry = zip.nextEntry
-            while (entry != null) {
-                if (!entry.isDirectory && entry.name.endsWith(".apk", ignoreCase = true)) {
-                    target.outputStream().use { out -> zip.copyTo(out) }
-                    found = true
-                    break
+        repeat(6) {
+            val conn = open(url, null)
+            val code = conn.responseCode
+            when (code) {
+                in 300..399 -> {
+                    val next = conn.getHeaderField("Location") ?: throw MailError("Download-Adresse fehlt.")
+                    conn.disconnect()
+                    url = URL(URL(url), next).toString()
                 }
-                entry = zip.nextEntry
+                in 200..299 -> {
+                    conn.inputStream.use { input -> target.outputStream().use { out -> input.copyTo(out) } }
+                    conn.disconnect()
+                    if (target.length() < 100_000) throw MailError("Download unvollständig.")
+                    return target
+                }
+                else -> {
+                    conn.disconnect()
+                    throw MailError("Download fehlgeschlagen (Fehler $code).")
+                }
             }
         }
-        if (!found) throw MailError("Im Download ist keine APK.")
-        return target
+        throw MailError("Download fehlgeschlagen (zu viele Weiterleitungen).")
     }
 
     /** Öffnet den Android-Installationsdialog für die geladene APK. */

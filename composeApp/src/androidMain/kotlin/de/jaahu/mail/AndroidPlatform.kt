@@ -36,7 +36,7 @@ class AndroidPlatform private constructor(context: Context) : Platform {
     private val updater by lazy { AndroidUpdater(ctx, storage) }
 
     override val supportsUpdates: Boolean = true
-    override val needsUpdateToken: Boolean = true
+    override val needsUpdateToken: Boolean = false
     override val updateHint: String = "Die neue Version wird geladen und zur Installation angeboten"
 
     override suspend fun loadImage(url: String): ByteArray? = ImageFetcher.load(url)

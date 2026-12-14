@@ -1,4 +1,4 @@
-# JaaHu 0.2.0
+# JaaHu 0.2.2
 
 Eigenes E-Mail-Programm im Unified-Look für **Linux (Bazzite)** und **Android**, aus einem gemeinsamen Kotlin-Projekt (Compose Multiplatform).
 
@@ -117,3 +117,10 @@ linux/install-bazzite.sh   Installation auf Bazzite
 .github/workflows/main.yml  automatischer Bau auf GitHub
 keystore/jaahu.jks         fester Signaturschlüssel (Passwort: jaahu-key-2026)
 ```
+
+## Download & Updates (seit 0.2.2)
+
+Das Repository ist öffentlich. Jede neue Version erscheint unter **Releases**:
+https://github.com/Husten123/JaaHu/releases/latest
+Dort liegen die Android-App (`JaaHu-<Bau>.apk`) und das Linux-Paket (`JaaHu-linux.tar.gz`) – ohne Anmeldung ladbar.
+JaaHu (PC und Handy) sucht dort selbst nach Updates; ein GitHub-Schlüssel ist nicht mehr nötig.

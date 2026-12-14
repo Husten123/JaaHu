@@ -1,9 +1,8 @@
 package de.jaahu.mail
 
+import de.jaahu.mail.data.UPDATE_REPO
 import de.jaahu.mail.data.UpdateResult
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -45,53 +44,45 @@ class DesktopUpdater {
             }.getOrDefault(false)
         }
 
-    private fun readConfig(): Pair<String, String>? {
-        if (!config.exists()) return null
+    /** Repository und optionaler Schlüssel aus ~/.config/JaaHu/update.conf (seit dem öffentlichen Repo nicht mehr nötig). */
+    private fun readConfig(): Pair<String, String?> {
+        if (!config.exists()) return UPDATE_REPO to null
         val values = config.readLines().mapNotNull { line ->
             val key = line.substringBefore('=', "").trim()
             if (key.isEmpty()) return@mapNotNull null
             key to line.substringAfter('=').trim().removeSurrounding("'").removeSurrounding("\"")
         }.toMap()
-        val repo = values["REPO"]?.takeIf { it.isNotBlank() } ?: return null
-        val token = values["TOKEN"]?.takeIf { it.isNotBlank() } ?: return null
-        return repo to token
+        val repo = values["REPO"]?.takeIf { it.isNotBlank() } ?: UPDATE_REPO
+        return repo to values["TOKEN"]?.takeIf { it.isNotBlank() }
     }
 
     fun check(): UpdateResult {
         if (!supported) return UpdateResult.NotSupported
         val (repo, token) = readConfig()
-            ?: return UpdateResult.Failed("Updates sind noch nicht eingerichtet – einmal im Terminal „jaahu-update“ ausführen.")
         return try {
-            val request = HttpRequest.newBuilder(URI("https://api.github.com/repos/$repo/actions/artifacts?per_page=100"))
-                .header("Authorization", "Bearer $token")
+            val builder = HttpRequest.newBuilder(URI("https://api.github.com/repos/$repo/releases/latest"))
                 .header("Accept", "application/vnd.github+json")
                 .header("X-GitHub-Api-Version", "2022-11-28")
                 .timeout(Duration.ofSeconds(20))
                 .GET()
-                .build()
-            val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+            if (token != null) builder.header("Authorization", "Bearer $token")
+            val response = client.send(builder.build(), HttpResponse.BodyHandlers.ofString())
             when (response.statusCode()) {
                 in 200..299 -> Unit
-                401, 403 -> return UpdateResult.Failed(
-                    "GitHub-Zugangsschlüssel ungültig oder abgelaufen – im Terminal „jaahu-update --neu-anmelden“ ausführen.",
-                )
+                404 -> return UpdateResult.UpToDate
                 else -> return UpdateResult.Failed("GitHub antwortet nicht richtig (Fehler ${response.statusCode()}).")
             }
-            val artifacts = json.parseToJsonElement(response.body()).jsonObject["artifacts"]?.jsonArray.orEmpty()
-            val newest: JsonObject = artifacts
-                .map { it.jsonObject }
-                .filter { a ->
-                    a["name"]?.jsonPrimitive?.content?.startsWith("JaaHu-Linux") == true &&
-                        a["expired"]?.jsonPrimitive?.booleanOrNull != true
-                }
-                .maxByOrNull { it["created_at"]?.jsonPrimitive?.content.orEmpty() }
-                ?: return UpdateResult.UpToDate
-            val id = newest["id"]?.jsonPrimitive?.content ?: return UpdateResult.UpToDate
+            val release = json.parseToJsonElement(response.body()).jsonObject
+            val tag = release["tag_name"]?.jsonPrimitive?.content ?: return UpdateResult.UpToDate
+            val hasLinux = release["assets"]?.jsonArray.orEmpty().any {
+                it.jsonObject["name"]?.jsonPrimitive?.content?.endsWith("linux.tar.gz", ignoreCase = true) == true
+            }
+            if (!hasLinux) return UpdateResult.UpToDate
             val installed = buildFile.takeIf { it.exists() }?.readText()?.trim()
-            if (installed == id) {
+            if (installed == tag) {
                 UpdateResult.UpToDate
             } else {
-                UpdateResult.Available(formatDate(newest["created_at"]?.jsonPrimitive?.content))
+                UpdateResult.Available(formatDate(release["published_at"]?.jsonPrimitive?.content))
             }
         } catch (e: Exception) {
             UpdateResult.Failed("Update-Prüfung fehlgeschlagen: ${e.message ?: e::class.simpleName}")

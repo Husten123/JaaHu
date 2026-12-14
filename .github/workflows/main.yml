@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: write
+
 jobs:
   bauen:
     runs-on: ubuntu-latest
@@ -43,3 +46,26 @@ jobs:
         with:
           name: JaaHu-Linux
           path: JaaHu-linux.tar.gz
+
+      # Öffentliche Download-Seite (Releases): ohne Anmeldung ladbar, von der App fürs Update genutzt
+      - name: Release vorbereiten
+        run: cp composeApp/build/outputs/apk/release/composeApp-release.apk "JaaHu-${{ github.run_number }}.apk"
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: JaaHu – Bau ${{ github.run_number }}
+          body: |
+            Automatisch gebaut aus ${{ github.sha }}.
+            Android: JaaHu-${{ github.run_number }}.apk · Linux (Bazzite): JaaHu-linux.tar.gz
+          files: |
+            JaaHu-${{ github.run_number }}.apk
+            JaaHu-linux.tar.gz
+          make_latest: true
+
+      - name: Alte Releases aufräumen (die letzten 5 bleiben)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list -R "${{ github.repository }}" --limit 100 --json tagName -q '.[5:][].tagName' \
+            | xargs -r -n1 gh release delete -R "${{ github.repository }}" --cleanup-tag -y

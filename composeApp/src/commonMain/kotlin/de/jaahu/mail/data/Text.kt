@@ -153,10 +153,10 @@ fun prepareHtml(html: String, inline: Map<String, ByteArray>, allowRemote: Boole
         "body{padding:8px;word-wrap:break-word;-webkit-text-size-adjust:100%;}" +
         "img{max-width:100%;}</style>"
     val headTag = Regex("(?i)<head[^>]*>").find(s)
+    val htmlTag = Regex("(?i)<html[^>]*>").find(s)
     return when {
         headTag != null -> s.substring(0, headTag.range.last + 1) + head + s.substring(headTag.range.last + 1)
-        Regex("(?i)<html[^>]*>").containsMatchIn(s) ->
-            Regex("(?i)<html[^>]*>").replaceFirst(s) { it.value + "<head>$head</head>" }
+        htmlTag != null -> s.substring(0, htmlTag.range.last + 1) + "<head>$head</head>" + s.substring(htmlTag.range.last + 1)
         else -> "<!DOCTYPE html><html><head>$head</head><body>$s</body></html>"
     }
 }

@@ -11,6 +11,8 @@ data class NewMail(
     val accountLabel: String,
     val from: String,
     val subject: String,
+    val folder: String = "INBOX",
+    val uid: Long = 0L,
 )
 
 /**

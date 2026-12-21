@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -104,7 +105,18 @@ fun MessageListCard(state: AppState, modifier: Modifier = Modifier) {
         if (list.isEmpty() && !state.loading) {
             EmptyHint(if (state.messages.isEmpty()) "Keine Nachrichten" else "Keine Treffer für diesen Filter")
         } else {
-            LazyColumn(Modifier.fillMaxSize()) {
+            val listState = rememberLazyListState()
+            val topKey = list.firstOrNull()?.ref
+            var lastTop by remember { mutableStateOf<de.jaahu.mail.model.MailRef?>(null) }
+            LaunchedEffect(topKey) {
+                val prev = lastTop
+                lastTop = topKey
+                if (topKey == null) return@LaunchedEffect
+                // Stand man vorher oben (auf der bisher ersten Mail), geht es zu den neuen Mails hoch.
+                val prevIndex = prev?.let { p -> list.indexOfFirst { it.ref == p } } ?: 0
+                if (prevIndex >= 0 && listState.firstVisibleItemIndex <= prevIndex + 1) listState.animateScrollToItem(0)
+            }
+            LazyColumn(Modifier.fillMaxSize(), state = listState) {
                 items(list, key = { "${it.ref.accountId}|${it.ref.folder}|${it.ref.uid}" }) { m ->
                     MailRowDesktop(
                         m = m,
@@ -310,13 +322,24 @@ fun MailReader(
         val allowRemote = state.remoteImages || ref in state.remoteAllowed
         val hasRemote = remember(html) { Regex("(?i)<img[^>]+src\\s*=\\s*[\"']?\\s*(https?:)?//").containsMatchIn(html) }
         val prepared = remember(html, allowRemote) { prepareHtml(html, detail.inlineImages, allowRemote) }
+        val darkPossible = when (state.mailDark) {
+            "DARK" -> true
+            "LIGHT" -> false
+            else -> j.dark
+        }
+        val darkWanted = darkPossible && ref !in state.originalShown
         Column(modifier) {
             header()
-            if (detail.attachments.isNotEmpty() || (hasRemote && !allowRemote)) {
+            if (detail.attachments.isNotEmpty() || (hasRemote && !allowRemote) || darkPossible) {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = hPad).padding(bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (darkPossible) {
+                        SoftButton(if (darkWanted) "Original anzeigen" else "Dunkel anzeigen", height = 36.dp) {
+                            if (ref in state.originalShown) state.originalShown.remove(ref) else state.originalShown.add(ref)
+                        }
+                    }
                     if (hasRemote && !allowRemote) {
                         SoftButton("Externe Bilder anzeigen", height = 36.dp) { state.remoteAllowed.add(ref) }
                     }
@@ -326,6 +349,7 @@ fun MailReader(
             HtmlView(
                 html = prepared,
                 allowRemote = allowRemote,
+                dark = darkWanted,
                 onLink = { state.platform.openUrl(it) },
                 modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)),
             )

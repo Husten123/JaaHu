@@ -18,4 +18,4 @@ expect fun decodeImage(bytes: ByteArray): ImageBitmap?
 
 /** Zeigt eine HTML-Mail wie im Browser an (Android: WebView, PC: JavaFX WebView). */
 @Composable
-expect fun HtmlView(html: String, allowRemote: Boolean, onLink: (String) -> Unit, modifier: Modifier)
+expect fun HtmlView(html: String, allowRemote: Boolean, dark: Boolean, onLink: (String) -> Unit, modifier: Modifier)

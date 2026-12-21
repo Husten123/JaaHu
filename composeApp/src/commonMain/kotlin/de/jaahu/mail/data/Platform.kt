@@ -64,6 +64,19 @@ interface Platform {
     /** Zeigt eine Benachrichtigung über neue Mails (PC). Android meldet über den Hintergrunddienst. */
     fun notifyNewMail(mails: List<NewMail>) {}
 
+    /** Meldet sofort, wenn per Push neue Mails angekommen sind (Android). */
+    val mailPushes: kotlinx.coroutines.flow.Flow<Unit> get() = kotlinx.coroutines.flow.emptyFlow()
+    /** true, wenn sofortige Zustellung (Push) möglich ist. */
+    val supportsPush: Boolean get() = false
+    fun setPushEnabled(enabled: Boolean) {}
+    /** Nach dem Hinzufügen/Entfernen eines Kontos (z. B. Push neu starten). */
+    fun onAccountsChanged() {}
+
+    /** Mail, die geöffnet werden soll (z. B. nach Tippen auf eine Benachrichtigung). */
+    val openRequests: kotlinx.coroutines.flow.StateFlow<de.jaahu.mail.model.MailRef?>
+        get() = kotlinx.coroutines.flow.MutableStateFlow(null)
+    fun clearOpenRequest() {}
+
     /** Lädt ein Bild aus einer Mail (http(s) oder data:). null, wenn es nicht geht. */
     suspend fun loadImage(url: String): ByteArray? = null
     /** Lädt und installiert das Update (PC: JaaHu beendet sich und startet neu). */

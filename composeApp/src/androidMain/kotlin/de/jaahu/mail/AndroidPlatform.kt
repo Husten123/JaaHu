@@ -18,7 +18,12 @@ import de.jaahu.mail.data.Storage
 import de.jaahu.mail.data.UpdateResult
 import de.jaahu.mail.data.safeFileName
 import de.jaahu.mail.data.uniqueFile
+import de.jaahu.mail.model.MailRef
 import de.jaahu.mail.model.SavedFile
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.security.KeyStore
@@ -34,6 +39,43 @@ class AndroidPlatform private constructor(context: Context) : Platform {
     override val canOpenFiles: Boolean = Build.VERSION.SDK_INT >= 29
 
     private val updater by lazy { AndroidUpdater(ctx, storage) }
+
+    // ---------- Push & Benachrichtigungen ----------
+
+    /** true, solange JaaHu sichtbar ist (dann keine Benachrichtigungen). */
+    @Volatile
+    var appVisible: Boolean = false
+
+    private val pushes = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    override val mailPushes: Flow<Unit> = pushes
+
+    /** Meldet der geöffneten App, dass sich im Postfach etwas geändert hat. */
+    fun signalPush() {
+        pushes.tryEmit(Unit)
+    }
+
+    override val supportsPush: Boolean = true
+
+    override fun setPushEnabled(enabled: Boolean) {
+        if (enabled) MailPushService.start(ctx) else MailPushService.stop(ctx)
+    }
+
+    override fun onAccountsChanged() {
+        if (MailNotifications.settings(this).push && MailNotifications.accounts(this).isNotEmpty()) {
+            MailPushService.start(ctx) // lädt die Konten neu
+        }
+    }
+
+    private val openRequest = MutableStateFlow<MailRef?>(null)
+    override val openRequests: StateFlow<MailRef?> = openRequest
+
+    fun requestOpen(ref: MailRef) {
+        openRequest.value = ref
+    }
+
+    override fun clearOpenRequest() {
+        openRequest.value = null
+    }
 
     override val supportsUpdates: Boolean = true
     override val needsUpdateToken: Boolean = false

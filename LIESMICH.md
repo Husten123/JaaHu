@@ -1,4 +1,4 @@
-# JaaHu 0.2.2
+# JaaHu 0.3.0
 
 Eigenes E-Mail-Programm im Unified-Look für **Linux (Bazzite)** und **Android**, aus einem gemeinsamen Kotlin-Projekt (Compose Multiplatform).
 
@@ -15,6 +15,13 @@ Eigenes E-Mail-Programm im Unified-Look für **Linux (Bazzite)** und **Android**
 - **Vier Designs:** Hell, Dunkel, Warm, Nachtblau. Umschalten unter *Einstellungen*.
 - Holt alle 3 Minuten automatisch neue Mails, solange die App offen ist.
 - Passwörter werden **verschlüsselt nur auf dem Gerät** gespeichert (Android-Keystore bzw. Schlüsseldatei am PC).
+
+## Neu in 0.3.0
+
+- **Push am Handy:** neue Mails kommen in Sekunden (IMAP IDLE), auch bei geschlossener App. Android zeigt dafür eine kleine Dauer-Benachrichtigung (in den Einstellungen abschaltbar). Die Prüfung alle 15 Minuten bleibt als Reserve.
+- **Benachrichtigungen:** eine pro Mail (gebündelt) mit **Spam · Löschen · Antworten**; Antworten direkt aus der Benachrichtigung. Tippen öffnet genau diese Mail.
+- **Liste springt nach oben**, sobald neue Mails da sind (Handy und PC).
+- **Mails im Darkmode:** HTML-Mails werden im dunklen Design abgedunkelt (Einstellung: Wie Design / Immer dunkel / Immer hell). In der Mail: „Original anzeigen“.
 
 ## Neu in 0.2.0
 

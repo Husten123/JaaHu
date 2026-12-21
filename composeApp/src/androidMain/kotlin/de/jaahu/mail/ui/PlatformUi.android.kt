@@ -5,6 +5,13 @@ import android.graphics.BitmapFactory
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.view.ContextThemeWrapper
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
+import de.jaahu.mail.data.DARK_INVERT_CSS
+import de.jaahu.mail.data.injectCss
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import android.provider.OpenableColumns
@@ -56,36 +63,46 @@ actual fun decodeImage(bytes: ByteArray): ImageBitmap? = runCatching {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-actual fun HtmlView(html: String, allowRemote: Boolean, onLink: (String) -> Unit, modifier: Modifier) {
+actual fun HtmlView(html: String, allowRemote: Boolean, dark: Boolean, onLink: (String) -> Unit, modifier: Modifier) {
     val link by rememberUpdatedState(onLink)
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            WebView(ctx).apply {
-                setBackgroundColor(android.graphics.Color.WHITE)
-                settings.javaScriptEnabled = false
-                settings.allowFileAccess = false
-                settings.allowContentAccess = false
-                // Breite Newsletter auf Bildschirmbreite verkleinern, Zoomen mit zwei Fingern erlaubt
-                settings.useWideViewPort = true
-                settings.loadWithOverviewMode = true
-                settings.builtInZoomControls = true
-                settings.displayZoomControls = false
-                settings.textZoom = 100
-                webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                        link(request.url.toString())
-                        return true
+    // Algorithmisches Abdunkeln von Android (wie in anderen Mail-Apps); sonst Umfärbung per CSS
+    val algorithmic = remember { WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING) }
+    val shown = if (dark && !algorithmic) injectCss(html, DARK_INVERT_CSS) else html
+    key(dark) {
+        AndroidView(
+            modifier = modifier,
+            factory = { ctx ->
+                // Die WebView dunkelt nur ab, wenn ihr Design dunkel ist.
+                val themed = if (dark) ContextThemeWrapper(ctx, android.R.style.Theme_Material_NoActionBar) else ctx
+                WebView(themed).apply {
+                    setBackgroundColor(if (dark) 0xFF1E1E1E.toInt() else android.graphics.Color.WHITE)
+                    settings.javaScriptEnabled = false
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    // Breite Newsletter auf Bildschirmbreite verkleinern, Zoomen mit zwei Fingern erlaubt
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    settings.builtInZoomControls = true
+                    settings.displayZoomControls = false
+                    settings.textZoom = 100
+                    if (algorithmic) {
+                        WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, dark)
+                    }
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                            link(request.url.toString())
+                            return true
+                        }
                     }
                 }
-            }
-        },
-        update = { view ->
-            view.settings.blockNetworkImage = !allowRemote
-            if (view.tag != html) {
-                view.tag = html
-                view.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
-            }
-        },
-    )
+            },
+            update = { view ->
+                view.settings.blockNetworkImage = !allowRemote
+                if (view.tag != shown) {
+                    view.tag = shown
+                    view.loadDataWithBaseURL(null, shown, "text/html", "utf-8", null)
+                }
+            },
+        )
+    }
 }

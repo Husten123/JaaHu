@@ -9,7 +9,7 @@ plugins {
     id("org.jetbrains.compose")
 }
 
-val appVersion = "0.2.3"
+val appVersion = "0.3.0"
 // Baunummer von GitHub (JAAHU_BUILD). Lokale Builds aus Android Studio bekommen eine kleine
 // versionCode, damit jede GitHub-Version als Update erkannt wird.
 val ciBuild: Int? = System.getenv("JAAHU_BUILD")?.toIntOrNull()
@@ -48,6 +48,7 @@ kotlin {
             implementation("androidx.activity:activity-compose:1.10.1")
             implementation("androidx.core:core:1.15.0")
             implementation("androidx.work:work-runtime-ktx:2.10.0")
+            implementation("androidx.webkit:webkit:1.12.1")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
             mailDeps.forEach { implementation(it) }
         }

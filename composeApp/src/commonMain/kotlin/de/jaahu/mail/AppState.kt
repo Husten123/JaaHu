@@ -131,6 +131,13 @@ class AppState(val platform: Platform) {
         private set
     var remoteImages by mutableStateOf(true)
         private set
+    var pushOn by mutableStateOf(true)
+        private set
+    /** HTML-Mails dunkel: AUTO (wie Design), DARK, LIGHT */
+    var mailDark by mutableStateOf("AUTO")
+        private set
+    /** Mails, die ausnahmsweise im Original (hell) gezeigt werden. */
+    val originalShown = mutableStateListOf<MailRef>()
     /** Schriftgröße beim Lesen (Zwei-Finger-Zoom), 0.8 … 2.0 */
     var textScale by mutableStateOf(1f)
         private set
@@ -194,6 +201,8 @@ class AppState(val platform: Platform) {
                 textScale = st.textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
                 notificationsOn = st.notifications
                 remoteImages = st.remoteImages
+                pushOn = st.push
+                mailDark = st.mailDark
             }
         }
         platform.storage.read(ACCOUNTS)?.let { text ->
@@ -204,6 +213,20 @@ class AppState(val platform: Platform) {
         }
         loadCache()
         loaded = true
+        // Push: neue Mails sofort in die Liste holen
+        scope.launch {
+            platform.mailPushes.collect { refresh(quiet = true) }
+        }
+        // Tippen auf eine Benachrichtigung: genau diese Mail öffnen
+        scope.launch {
+            platform.openRequests.collect { ref ->
+                if (ref != null) {
+                    openRef(ref)
+                    platform.clearOpenRequest()
+                }
+            }
+        }
+        if (platform.supportsPush) platform.setPushEnabled(pushOn && accounts.isNotEmpty())
         if (accounts.isNotEmpty()) refresh()
         scope.launch {
             while (isActive) {
@@ -320,7 +343,7 @@ class AppState(val platform: Platform) {
     private fun reportNewMail(a: Account, inbox: List<MailSummary>) {
         val fresh = tracker.fresh(a.id, inbox)
         if (fresh.isEmpty() || !notificationsOn) return
-        platform.notifyNewMail(fresh.take(5).map { NewMail(a.id, a.label, it.fromName, it.subject) })
+        platform.notifyNewMail(fresh.take(5).map { NewMail(a.id, a.label, it.fromName, it.subject, it.ref.folder, it.ref.uid) })
     }
 
     fun refresh(quiet: Boolean = false) {
@@ -439,6 +462,19 @@ class AppState(val platform: Platform) {
         if (!m.seen) updateSummary(m.ref) { it.copy(seen = true) }
         if (details[m.ref] == null) loadDetail(m.ref)
         if (!wide) pushPhone(PhoneScreen.READ)
+    }
+
+    /** Öffnet eine Mail direkt (z. B. aus einer Benachrichtigung). */
+    fun openRef(ref: MailRef) {
+        if (account(ref.accountId) == null) return
+        selectedRef = ref
+        updateSummary(ref) { it.copy(seen = true) }
+        if (details[ref] == null) loadDetail(ref)
+        activeTab = MailboxTab
+        phoneCompose = null
+        phoneStack.clear()
+        phoneStack.add(PhoneScreen.LIST)
+        phoneStack.add(PhoneScreen.READ)
     }
 
     fun openInTab(m: MailSummary) {
@@ -702,6 +738,10 @@ class AppState(val platform: Platform) {
 
     private fun saveAccounts() {
         platform.storage.write(ACCOUNTS, json.encodeToString(accounts.toList()))
+        if (platform.supportsPush) {
+            platform.setPushEnabled(pushOn && accounts.isNotEmpty())
+            platform.onAccountsChanged()
+        }
     }
 
     fun changeTheme(key: String) {
@@ -720,6 +760,27 @@ class AppState(val platform: Platform) {
         saveSettings()
     }
 
+    fun changeMailDark(mode: String) {
+        mailDark = mode
+        saveSettings()
+    }
+
+    /** Soll diese HTML-Mail dunkel angezeigt werden? */
+    fun mailIsDark(ref: MailRef, themeDark: Boolean): Boolean {
+        if (ref in originalShown) return false
+        return when (mailDark) {
+            "DARK" -> true
+            "LIGHT" -> false
+            else -> themeDark
+        }
+    }
+
+    fun changePush(on: Boolean) {
+        pushOn = on
+        saveSettings()
+        platform.setPushEnabled(on && accounts.isNotEmpty())
+    }
+
     fun changeRemoteImages(on: Boolean) {
         remoteImages = on
         saveSettings()
@@ -733,7 +794,7 @@ class AppState(val platform: Platform) {
     private fun saveSettings() {
         val st = Settings(
             theme = theme, swipeLeft = swipeLeft.name, swipeRight = swipeRight.name, textScale = textScale,
-            notifications = notificationsOn, remoteImages = remoteImages,
+            notifications = notificationsOn, remoteImages = remoteImages, push = pushOn, mailDark = mailDark,
         )
         platform.storage.write(SETTINGS, json.encodeToString(st))
     }

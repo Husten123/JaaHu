@@ -102,6 +102,9 @@ class JakartaMailService : MailService {
         return store
     }
 
+    /** Eigene, getrennte Verbindung (z. B. für Push/IDLE). Blockiert – nur im Hintergrund aufrufen. */
+    fun openStore(a: Account, password: String): Store = connect(a, password)
+
     private fun isConnectionProblem(e: Throwable): Boolean =
         e is StoreClosedException || e is FolderClosedException || e.cause is IOException
 
@@ -432,7 +435,7 @@ class JakartaMailService : MailService {
                 msg.setSubject(draft.subject, "UTF-8")
                 draft.inReplyTo?.let { msg.setHeader("In-Reply-To", it) }
                 draft.references?.let { msg.setHeader("References", it) }
-                msg.setHeader("X-Mailer", "JaaHu 0.2.2")
+                msg.setHeader("X-Mailer", "JaaHu 0.3.0")
                 if (draft.attachments.isEmpty()) {
                     msg.setText(draft.body, "UTF-8")
                 } else {

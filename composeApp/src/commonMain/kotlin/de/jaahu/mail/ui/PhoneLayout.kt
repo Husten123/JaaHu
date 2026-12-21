@@ -122,6 +122,18 @@ private fun PhoneInbox(state: AppState, openDrawer: () -> Unit) {
     val scope = rememberCoroutineScope()
     var sheetFor by remember { mutableStateOf<MailSummary?>(null) }
 
+    // Kommt oben eine neue Mail dazu (Abruf/Push), springt die Liste nach oben.
+    val topKey = list.firstOrNull()?.ref
+    var lastTop by remember { mutableStateOf<de.jaahu.mail.model.MailRef?>(null) }
+    LaunchedEffect(topKey) {
+        val prev = lastTop
+        lastTop = topKey
+        if (topKey == null) return@LaunchedEffect
+        // Stand man vorher oben (auf der bisher ersten Mail), geht es zu den neuen Mails hoch.
+        val prevIndex = prev?.let { p -> list.indexOfFirst { it.ref == p } } ?: 0
+        if (prevIndex >= 0 && listState.firstVisibleItemIndex <= prevIndex + 1) listState.animateScrollToItem(0)
+    }
+
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, bottom = 10.dp),

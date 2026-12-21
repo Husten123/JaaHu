@@ -47,11 +47,12 @@ private class FxHolder {
 }
 
 @androidx.compose.runtime.Composable
-actual fun HtmlView(html: String, allowRemote: Boolean, onLink: (String) -> Unit, modifier: androidx.compose.ui.Modifier) {
+actual fun HtmlView(html: String, allowRemote: Boolean, dark: Boolean, onLink: (String) -> Unit, modifier: androidx.compose.ui.Modifier) {
+    val shown = if (dark) de.jaahu.mail.data.injectCss(html, de.jaahu.mail.data.DARK_INVERT_CSS) else html
     val link = androidx.compose.runtime.rememberUpdatedState(onLink)
     val holder = androidx.compose.runtime.remember { FxHolder() }
     androidx.compose.ui.awt.SwingPanel(
-        background = androidx.compose.ui.graphics.Color.White,
+        background = if (dark) androidx.compose.ui.graphics.Color(0xFF1E1E1E) else androidx.compose.ui.graphics.Color.White,
         modifier = modifier,
         factory = {
             javafx.embed.swing.JFXPanel().also { panel ->
@@ -74,6 +75,6 @@ actual fun HtmlView(html: String, allowRemote: Boolean, onLink: (String) -> Unit
                 }
             }
         },
-        update = { holder.show(html) },
+        update = { holder.show(shown) },
     )
 }

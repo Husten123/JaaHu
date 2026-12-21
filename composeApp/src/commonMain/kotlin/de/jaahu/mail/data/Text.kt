@@ -160,3 +160,17 @@ fun prepareHtml(html: String, inline: Map<String, ByteArray>, allowRemote: Boole
         else -> "<!DOCTYPE html><html><head>$head</head><body>$s</body></html>"
     }
 }
+
+/** Dunkle Darstellung per Umfärbung (Bilder bleiben unverändert). Für den PC und als Rückfall am Handy. */
+const val DARK_INVERT_CSS =
+    "html,body{background:#e1e1e1!important;}" +
+        "html{filter:invert(1) hue-rotate(180deg);-webkit-filter:invert(1) hue-rotate(180deg);}" +
+        "img,video,picture,svg,canvas,[style*=\"background-image\"],[background]" +
+        "{filter:invert(1) hue-rotate(180deg);-webkit-filter:invert(1) hue-rotate(180deg);}"
+
+/** Fügt CSS in den Kopfbereich einer (mit [prepareHtml] vorbereiteten) Mail ein. */
+fun injectCss(html: String, css: String): String {
+    val tag = "<style>$css</style>"
+    val end = html.indexOf("</head>", ignoreCase = true)
+    return if (end >= 0) html.substring(0, end) + tag + html.substring(end) else tag + html
+}

@@ -39,6 +39,9 @@ data class Settings(
     val textScale: Float = 1f,
     val notifications: Boolean = true,
     val remoteImages: Boolean = true,
+    val push: Boolean = true,
+    /** HTML-Mails dunkel anzeigen: AUTO (wie Design), DARK, LIGHT */
+    val mailDark: String = "AUTO",
 )
 
 /** Zwischenspeicher, damit beim Start sofort die letzten Mails und Ordner da sind. */

@@ -40,7 +40,7 @@ class AndroidPlatform private constructor(context: Context) : Platform {
 
     private val updater by lazy { AndroidUpdater(ctx, storage) }
 
-    // ---------- Push & Benachrichtigungen ----------
+    // ---------- Hintergrundprüfung & Benachrichtigungen ----------
 
     /** true, solange JaaHu sichtbar ist (dann keine Benachrichtigungen). */
     @Volatile
@@ -54,16 +54,8 @@ class AndroidPlatform private constructor(context: Context) : Platform {
         pushes.tryEmit(Unit)
     }
 
-    override val supportsPush: Boolean = true
-
-    override fun setPushEnabled(enabled: Boolean) {
-        if (enabled) MailPushService.start(ctx) else MailPushService.stop(ctx)
-    }
-
-    override fun onAccountsChanged() {
-        if (MailNotifications.settings(this).push && MailNotifications.accounts(this).isNotEmpty()) {
-            MailPushService.start(ctx) // lädt die Konten neu
-        }
+    override fun rescheduleChecks() {
+        MailAlarm.schedule(ctx)
     }
 
     private val openRequest = MutableStateFlow<MailRef?>(null)

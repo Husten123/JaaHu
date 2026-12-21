@@ -39,7 +39,8 @@ data class Settings(
     val textScale: Float = 1f,
     val notifications: Boolean = true,
     val remoteImages: Boolean = true,
-    val push: Boolean = true,
+    /** Wie oft nach neuen Mails gesehen wird (Minuten): 1, 5 oder 15 */
+    val checkMinutes: Int = 1,
     /** HTML-Mails dunkel anzeigen: AUTO (wie Design), DARK, LIGHT */
     val mailDark: String = "AUTO",
 )

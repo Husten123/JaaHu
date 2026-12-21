@@ -64,13 +64,10 @@ interface Platform {
     /** Zeigt eine Benachrichtigung über neue Mails (PC). Android meldet über den Hintergrunddienst. */
     fun notifyNewMail(mails: List<NewMail>) {}
 
-    /** Meldet sofort, wenn per Push neue Mails angekommen sind (Android). */
+    /** Meldet, wenn die Hintergrundprüfung neue Mails gefunden hat (Android). */
     val mailPushes: kotlinx.coroutines.flow.Flow<Unit> get() = kotlinx.coroutines.flow.emptyFlow()
-    /** true, wenn sofortige Zustellung (Push) möglich ist. */
-    val supportsPush: Boolean get() = false
-    fun setPushEnabled(enabled: Boolean) {}
-    /** Nach dem Hinzufügen/Entfernen eines Kontos (z. B. Push neu starten). */
-    fun onAccountsChanged() {}
+    /** Prüfintervall oder Konten geändert – Hintergrundprüfung neu planen (Android). */
+    fun rescheduleChecks() {}
 
     /** Mail, die geöffnet werden soll (z. B. nach Tippen auf eine Benachrichtigung). */
     val openRequests: kotlinx.coroutines.flow.StateFlow<de.jaahu.mail.model.MailRef?>

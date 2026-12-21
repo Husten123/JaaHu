@@ -31,10 +31,8 @@ import java.util.concurrent.TimeUnit
 object MailNotifications {
 
     const val CHANNEL_MAIL = "neue_mails"
-    const val CHANNEL_PUSH = "push_status"
     private const val GROUP = "de.jaahu.mail.NEUE_MAILS"
     private const val SUMMARY_ID = 1
-    const val PUSH_ID = 2
     private const val WORK_NAME = "jaahu-mail-check"
 
     const val EXTRA_ACCOUNT = "jaahu.account"
@@ -53,15 +51,10 @@ object MailNotifications {
                 description = "Meldet neue Mails in deinen Posteingängen"
             },
         )
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_PUSH, "Push-Verbindung", NotificationManager.IMPORTANCE_MIN).apply {
-                description = "Dauer-Hinweis, solange JaaHu auf neue Mails wartet. Kann ausgeblendet werden."
-                setShowBadge(false)
-            },
-        )
+        runCatching { nm.deleteNotificationChannel("push_status") } // aus 0.3.x
     }
 
-    /** Reserve: prüft zusätzlich alle 15 Minuten im Hintergrund (Android erlaubt nicht öfter). */
+    /** Grundprüfung alle 15 Minuten (übersteht auch Neustarts); dazu kommt [MailAlarm] für kürzere Abstände. */
     fun schedule(ctx: Context) {
         val request = PeriodicWorkRequestBuilder<MailCheckWorker>(15, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -190,26 +183,9 @@ object MailNotifications {
         runCatching { NotificationManagerCompat.from(ctx).cancel(id) }
     }
 
-    /** Dauer-Hinweis des Push-Dienstes. */
-    fun pushNotification(ctx: Context): android.app.Notification =
-        NotificationCompat.Builder(ctx, CHANNEL_PUSH)
-            .setSmallIcon(R.drawable.ic_stat_mail)
-            .setColor(0xFFDC0103.toInt())
-            .setContentTitle("JaaHu wartet auf neue Mails")
-            .setContentText("Neue Mails kommen sofort an. Ausschalten: Einstellungen → Push")
-            .setOngoing(true)
-            .setSilent(true)
-            .setPriority(NotificationCompat.PRIORITY_MIN)
-            .setContentIntent(
-                PendingIntent.getActivity(
-                    ctx, PUSH_ID, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                ),
-            )
-            .build()
 }
 
-/** Reserve-Prüfung alle 15 Minuten, falls die Push-Verbindung einmal hängt. */
+/** Prüft alle Konten – alle 15 Minuten und bei jedem [MailAlarm]. */
 class MailCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
     override suspend fun doWork(): Result {
@@ -218,6 +194,7 @@ class MailCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         for (a in MailNotifications.accounts(platform)) {
             runCatching { MailNotifications.checkAccount(applicationContext, platform, a) }
         }
+        MailAlarm.schedule(applicationContext) // Kette nach Neustart/Update wieder aufnehmen
         return Result.success()
     }
 }

@@ -1,4 +1,4 @@
-# JaaHu 0.3.0
+# JaaHu 0.4.0
 
 Eigenes E-Mail-Programm im Unified-Look für **Linux (Bazzite)** und **Android**, aus einem gemeinsamen Kotlin-Projekt (Compose Multiplatform).
 
@@ -15,6 +15,12 @@ Eigenes E-Mail-Programm im Unified-Look für **Linux (Bazzite)** und **Android**
 - **Vier Designs:** Hell, Dunkel, Warm, Nachtblau. Umschalten unter *Einstellungen*.
 - Holt alle 3 Minuten automatisch neue Mails, solange die App offen ist.
 - Passwörter werden **verschlüsselt nur auf dem Gerät** gespeichert (Android-Keystore bzw. Schlüsseldatei am PC).
+
+## Neu in 0.4.0
+
+- Push (Dauer-Verbindung) wieder entfernt – führte zu Abstürzen nach dem Update und zur Warnung von Play Protect.
+- Stattdessen einstellbar: **jede Minute / alle 5 / alle 15 Minuten** nach neuen Mails sehen. Ruht das Handy, bremst Android auf etwa alle 10–15 Minuten.
+- Signaturschlüssel liegt jetzt geheim bei GitHub (Secrets `JAAHU_KEYSTORE`, `JAAHU_KEY_PASSWORD`).
 
 ## Neu in 0.3.0
 

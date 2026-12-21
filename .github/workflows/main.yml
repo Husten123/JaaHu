@@ -21,9 +21,23 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Geheimer Signaturschlüssel (GitHub-Secret), liegt nicht im Repository
+      - name: Signaturschlüssel bereitstellen
+        env:
+          KS: ${{ secrets.JAAHU_KEYSTORE }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/jaahu.jks"
+            echo "JAAHU_SIGNING_FILE=$RUNNER_TEMP/jaahu.jks" >> "$GITHUB_ENV"
+            echo "Geheimer Schlüssel wird verwendet."
+          else
+            echo "::warning::Kein Secret JAAHU_KEYSTORE – alter Schlüssel aus dem Repository wird verwendet."
+          fi
+
       - name: Android-APK und Linux-Programm bauen
         env:
           JAAHU_BUILD: ${{ github.run_number }}
+          JAAHU_SIGNING_PASSWORD: ${{ secrets.JAAHU_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew :composeApp:assembleRelease :composeApp:createDistributable --stacktrace

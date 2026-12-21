@@ -246,15 +246,23 @@ fun SettingsDialog(state: AppState) {
         Text("Allgemein", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = j.text)
         SwitchRow(
             "Benachrichtigungen bei neuen Mails",
-            if (state.wide) "Solange JaaHu geöffnet ist" else "Prüft etwa alle 15 Minuten, auch wenn JaaHu geschlossen ist",
+            if (state.wide) "Solange JaaHu geöffnet ist" else "Auch wenn JaaHu geschlossen ist",
             state.notificationsOn,
         ) { state.changeNotifications(it) }
-        if (state.platform.supportsPush) {
-            SwitchRow(
-                "Neue Mails sofort (Push)",
-                "Hält eine Verbindung offen – neue Mails kommen in Sekunden statt alle 15 Minuten. Android zeigt dafür eine kleine Dauer-Benachrichtigung.",
-                state.pushOn,
-            ) { state.changePush(it) }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Nach neuen Mails sehen", fontSize = 14.sp, color = j.text)
+            Text(
+                if (state.wide) "So oft prüft JaaHu, solange es geöffnet ist."
+                else "Liegt das Handy still mit ausgeschaltetem Bildschirm, bremst Android auf etwa alle 10–15 Minuten – das schont den Akku.",
+                fontSize = 12.sp, color = j.muted,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AppState.CHECK_CHOICES.forEach { m ->
+                    Pill(if (m == 1) "Jede Minute" else "Alle $m Min.", state.checkMinutes == m, height = 32.dp, fontSize = 13, strongActive = true) {
+                        state.changeCheckMinutes(m)
+                    }
+                }
+            }
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Mails dunkel anzeigen", fontSize = 14.sp, color = j.text)
@@ -343,7 +351,7 @@ fun SettingsDialog(state: AppState) {
 
         Spacer(Modifier.height(4.dp))
         Text(
-            "JaaHu 0.3.1 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
+            "JaaHu 0.4.0 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
             fontSize = 12.sp, color = j.muted,
         )
     }

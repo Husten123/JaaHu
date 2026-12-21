@@ -131,7 +131,7 @@ class AppState(val platform: Platform) {
         private set
     var remoteImages by mutableStateOf(true)
         private set
-    var pushOn by mutableStateOf(true)
+    var checkMinutes by mutableStateOf(1)
         private set
     /** HTML-Mails dunkel: AUTO (wie Design), DARK, LIGHT */
     var mailDark by mutableStateOf("AUTO")
@@ -201,7 +201,7 @@ class AppState(val platform: Platform) {
                 textScale = st.textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
                 notificationsOn = st.notifications
                 remoteImages = st.remoteImages
-                pushOn = st.push
+                checkMinutes = st.checkMinutes.takeIf { it in CHECK_CHOICES } ?: 1
                 mailDark = st.mailDark
             }
         }
@@ -213,7 +213,7 @@ class AppState(val platform: Platform) {
         }
         loadCache()
         loaded = true
-        // Push: neue Mails sofort in die Liste holen
+        // Hintergrundprüfung hat neue Mails gefunden: in die Liste holen
         scope.launch {
             platform.mailPushes.collect { refresh(quiet = true) }
         }
@@ -226,11 +226,11 @@ class AppState(val platform: Platform) {
                 }
             }
         }
-        if (platform.supportsPush) platform.setPushEnabled(pushOn && accounts.isNotEmpty())
+        platform.rescheduleChecks()
         if (accounts.isNotEmpty()) refresh()
         scope.launch {
             while (isActive) {
-                delay(AUTO_REFRESH_MS)
+                delay(checkMinutes * 60_000L)
                 if (accounts.isNotEmpty()) refresh(quiet = true)
             }
         }
@@ -738,10 +738,7 @@ class AppState(val platform: Platform) {
 
     private fun saveAccounts() {
         platform.storage.write(ACCOUNTS, json.encodeToString(accounts.toList()))
-        if (platform.supportsPush) {
-            platform.setPushEnabled(pushOn && accounts.isNotEmpty())
-            platform.onAccountsChanged()
-        }
+        platform.rescheduleChecks()
     }
 
     fun changeTheme(key: String) {
@@ -758,6 +755,7 @@ class AppState(val platform: Platform) {
     fun changeNotifications(on: Boolean) {
         notificationsOn = on
         saveSettings()
+        platform.rescheduleChecks()
     }
 
     fun changeMailDark(mode: String) {
@@ -775,10 +773,10 @@ class AppState(val platform: Platform) {
         }
     }
 
-    fun changePush(on: Boolean) {
-        pushOn = on
+    fun changeCheckMinutes(minutes: Int) {
+        checkMinutes = minutes
         saveSettings()
-        platform.setPushEnabled(on && accounts.isNotEmpty())
+        platform.rescheduleChecks()
     }
 
     fun changeRemoteImages(on: Boolean) {
@@ -794,7 +792,7 @@ class AppState(val platform: Platform) {
     private fun saveSettings() {
         val st = Settings(
             theme = theme, swipeLeft = swipeLeft.name, swipeRight = swipeRight.name, textScale = textScale,
-            notifications = notificationsOn, remoteImages = remoteImages, push = pushOn, mailDark = mailDark,
+            notifications = notificationsOn, remoteImages = remoteImages, checkMinutes = checkMinutes, mailDark = mailDark,
         )
         platform.storage.write(SETTINGS, json.encodeToString(st))
     }
@@ -853,7 +851,7 @@ class AppState(val platform: Platform) {
 
     fun toast(e: Throwable) = toast(e.message ?: "Unbekannter Fehler")
 
-    private companion object {
+    companion object {
         const val SETTINGS = "settings.json"
         const val ACCOUNTS = "accounts.json"
         const val CACHE = "mail_cache.json"
@@ -861,7 +859,7 @@ class AppState(val platform: Platform) {
         const val CACHE_LISTS = 12
         const val UNIFIED_LIMIT = 60
         const val FOLDER_LIMIT = 100
-        const val AUTO_REFRESH_MS = 180_000L
+        val CHECK_CHOICES = listOf(1, 5, 15)
         const val UPDATE_FIRST_CHECK_MS = 8_000L
         const val MIN_TEXT_SCALE = 0.8f
         const val MAX_TEXT_SCALE = 2.0f

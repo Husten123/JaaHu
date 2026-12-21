@@ -28,19 +28,36 @@ class MailPushService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val watchers = ConcurrentHashMap<String, ImapIdleWatcher>()
-    private val pending = ConcurrentHashMap<String, Job>()
+    private val pending = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Job>()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private var foreground = false
+
     override fun onCreate() {
         super.onCreate()
-        MailNotifications.createChannels(this)
-        val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING else 0
-        ServiceCompat.startForeground(this, MailNotifications.PUSH_ID, MailNotifications.pushNotification(this), type)
+        try {
+            MailNotifications.createChannels(this)
+            val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING else 0
+            ServiceCompat.startForeground(this, MailNotifications.PUSH_ID, MailNotifications.pushNotification(this), type)
+            foreground = true
+        } catch (e: Exception) {
+            // Android hat den Start im Hintergrund nicht erlaubt – beim nächsten Öffnen der App klappt es.
+            stopSelf()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        reload()
+        if (!foreground) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        try {
+            reload()
+        } catch (e: Exception) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         return START_STICKY
     }
 
@@ -69,6 +86,7 @@ class MailPushService : Service() {
 
     /** Neue Mails kurz bündeln (z. B. mehrere auf einmal) und dann melden. */
     private fun onNewMail(accountId: String) {
+        if (!foreground) return
         pending[accountId]?.cancel()
         pending[accountId] = scope.launch {
             delay(1200)

@@ -33,7 +33,10 @@ class ImapIdleWatcher(
                     break
                 }
                 // Ein Befehl aus einem anderen Thread beendet IDLE; danach wird neu gestartet.
-                runCatching { folder?.takeIf { it.isOpen }?.messageCount }
+                try {
+                    folder?.takeIf { it.isOpen }?.messageCount
+                } catch (_: Throwable) {
+                }
             }
         }, "jaahu-idle-keepalive-$name").apply { isDaemon = true; start() }
     }
@@ -78,7 +81,7 @@ class ImapIdleWatcher(
                 }
             } catch (_: InterruptedException) {
                 break
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 // Verbindung weg (Netzwechsel, Server) – gleich neu versuchen
             } finally {
                 runCatching { store?.close() }

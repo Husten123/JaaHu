@@ -29,6 +29,22 @@ class DesktopPlatform : Platform {
     }
 
     override val mail: MailService = JakartaMailService()
+
+    private val crashFile = File(dataDir, "last_crash.txt")
+
+    init {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching { crashFile.writeText("JaaHu – ${java.time.LocalDateTime.now()} – Thread ${thread.name}\n${error.stackTraceToString()}") }
+            previous?.uncaughtException(thread, error)
+        }
+    }
+
+    override fun lastCrash(): String? = crashFile.takeIf { it.exists() }?.readText()
+
+    override fun clearCrash() {
+        crashFile.delete()
+    }
     override val storage: Storage = FileStorage(dataDir) { loadOrCreateKey() }
     override val canOpenFiles: Boolean = true
 

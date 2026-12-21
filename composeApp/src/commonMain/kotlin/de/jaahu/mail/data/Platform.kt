@@ -77,6 +77,10 @@ interface Platform {
         get() = kotlinx.coroutines.flow.MutableStateFlow(null)
     fun clearOpenRequest() {}
 
+    /** Text des letzten Absturzes (zum Weitergeben an den Entwickler), sonst null. */
+    fun lastCrash(): String? = null
+    fun clearCrash() {}
+
     /** Lädt ein Bild aus einer Mail (http(s) oder data:). null, wenn es nicht geht. */
     suspend fun loadImage(url: String): ByteArray? = null
     /** Lädt und installiert das Update (PC: JaaHu beendet sich und startet neu). */

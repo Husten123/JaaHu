@@ -339,9 +339,11 @@ fun SettingsDialog(state: AppState) {
             }
         }
 
+        CrashReport(state)
+
         Spacer(Modifier.height(4.dp))
         Text(
-            "JaaHu 0.3.0 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
+            "JaaHu 0.3.1 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
             fontSize = 12.sp, color = j.muted,
         )
     }
@@ -426,6 +428,35 @@ private fun SwipeChoice(title: String, current: SwipeAction, onPick: (SwipeActio
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SwipeAction.entries.forEach { action ->
                 Pill(action.label, current == action, height = 32.dp, fontSize = 13, strongActive = true) { onPick(action) }
+            }
+        }
+    }
+}
+
+/** Zeigt den letzten Absturz an – zum Kopieren und Weitergeben. */
+@Composable
+private fun CrashReport(state: AppState) {
+    val j = LocalJ.current
+    var crash by remember { mutableStateOf(state.platform.lastCrash()) }
+    val text = crash ?: return
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(j.cardAlt).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Letzter Absturz", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = j.accentText)
+        Text(
+            text.lines().take(8).joinToString("\n"),
+            fontSize = 11.sp, lineHeight = 15.sp, color = j.text, maxLines = 8,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AccentButton("Kopieren", height = 36.dp) {
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(text))
+                state.toast("Absturzbericht kopiert – einfach im Chat einfügen")
+            }
+            SoftButton("Löschen", height = 36.dp) {
+                state.platform.clearCrash()
+                crash = null
             }
         }
     }

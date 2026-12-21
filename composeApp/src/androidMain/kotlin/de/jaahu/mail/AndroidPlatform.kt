@@ -127,6 +127,13 @@ class AndroidPlatform private constructor(context: Context) : Platform {
         }
     }
 
+    override fun lastCrash(): String? =
+        java.io.File(ctx.filesDir, JaaHuApp.CRASH_FILE).takeIf { it.exists() }?.readText()
+
+    override fun clearCrash() {
+        java.io.File(ctx.filesDir, JaaHuApp.CRASH_FILE).delete()
+    }
+
     override fun openUrl(url: String) {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { ctx.startActivity(intent) }

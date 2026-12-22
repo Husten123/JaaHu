@@ -21,18 +21,18 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      # Geheimer Signaturschlüssel (GitHub-Secret), liegt nicht im Repository
-      - name: Signaturschlüssel bereitstellen
+      # Geheimer Signaturschlüssel (GitHub-Secrets), liegt nicht im Repository
+      - name: Signaturschlüssel bereitstellen und prüfen
         env:
           KS: ${{ secrets.JAAHU_KEYSTORE }}
+          PW: ${{ secrets.JAAHU_KEY_PASSWORD }}
         run: |
-          if [ -n "$KS" ]; then
-            echo "$KS" | base64 -d > "$RUNNER_TEMP/jaahu.jks"
-            echo "JAAHU_SIGNING_FILE=$RUNNER_TEMP/jaahu.jks" >> "$GITHUB_ENV"
-            echo "Geheimer Schlüssel wird verwendet."
-          else
-            echo "::warning::Kein Secret JAAHU_KEYSTORE – alter Schlüssel aus dem Repository wird verwendet."
-          fi
+          if [ -z "$KS" ]; then echo "::error::Secret JAAHU_KEYSTORE fehlt"; exit 1; fi
+          if [ -z "$PW" ]; then echo "::error::Secret JAAHU_KEY_PASSWORD fehlt"; exit 1; fi
+          echo "$KS" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/jaahu.jks" || { echo "::error::JAAHU_KEYSTORE ist kein gültiger Text (unvollständig kopiert?)"; exit 1; }
+          keytool -list -keystore "$RUNNER_TEMP/jaahu.jks" -storepass "$PW" -alias jaahu > "$RUNNER_TEMP/ks.txt" 2>&1 || { cat "$RUNNER_TEMP/ks.txt"; echo "::error::Schlüssel oder Passwort passen nicht"; exit 1; }
+          grep "SHA-256" "$RUNNER_TEMP/ks.txt"
+          echo "JAAHU_SIGNING_FILE=$RUNNER_TEMP/jaahu.jks" >> "$GITHUB_ENV"
 
       - name: Android-APK und Linux-Programm bauen
         env:

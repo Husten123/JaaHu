@@ -9,7 +9,7 @@ plugins {
     id("org.jetbrains.compose")
 }
 
-val appVersion = "0.4.0"
+val appVersion = "0.4.1"
 // Baunummer von GitHub (JAAHU_BUILD). Lokale Builds aus Android Studio bekommen eine kleine
 // versionCode, damit jede GitHub-Version als Update erkannt wird.
 val ciBuild: Int? = System.getenv("JAAHU_BUILD")?.toIntOrNull()
@@ -84,17 +84,11 @@ android {
     // Fester eigener Schlüssel, damit sich die App immer aktualisieren lässt.
     signingConfigs {
         create("jaahu") {
-            // Bei GitHub kommt der Schlüssel geheim aus den Secrets (siehe Workflow).
-            val secretFile = System.getenv("JAAHU_SIGNING_FILE")?.takeIf { it.isNotBlank() }
-            if (secretFile != null) {
-                storeFile = file(secretFile)
-                storePassword = System.getenv("JAAHU_SIGNING_PASSWORD")
-                keyPassword = System.getenv("JAAHU_SIGNING_PASSWORD")
-            } else {
-                storeFile = rootProject.file("keystore/jaahu.jks")
-                storePassword = "jaahu-key-2026"
-                keyPassword = "jaahu-key-2026"
-            }
+            // Der Schlüssel kommt geheim aus den GitHub-Secrets (siehe Workflow).
+            // Lokal: JAAHU_SIGNING_FILE und JAAHU_SIGNING_PASSWORD setzen (Sicherung JaaHu-Signaturschluessel.jks).
+            System.getenv("JAAHU_SIGNING_FILE")?.takeIf { it.isNotBlank() }?.let { storeFile = file(it) }
+            storePassword = System.getenv("JAAHU_SIGNING_PASSWORD")
+            keyPassword = System.getenv("JAAHU_SIGNING_PASSWORD")
             keyAlias = "jaahu"
         }
     }

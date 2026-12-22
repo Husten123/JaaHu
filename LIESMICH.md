@@ -61,7 +61,7 @@ Eigenes E-Mail-Programm im Unified-Look für **Linux (Bazzite)** und **Android**
 
 1. ZIP entpacken und den Ordner **JaaHu** in Android Studio öffnen (*File → Open*). Gradle lädt beim ersten Mal alles herunter, das dauert ein paar Minuten.
 2. **Android-App:** oben die Konfiguration **composeApp** wählen und starten, oder *Build → Build APK(s)*.
-   Die App ist mit einem festen eigenen Schlüssel signiert (`keystore/jaahu.jks`). Spätere Versionen lassen sich darüber installieren, ohne vorher zu deinstallieren.
+   Die App ist mit einem geheimen Schlüssel signiert (GitHub-Secrets `JAAHU_KEYSTORE` und `JAAHU_KEY_PASSWORD`). Spätere Versionen lassen sich darüber installieren, ohne vorher zu deinstallieren.
 3. **PC-Version testen:** rechts das Gradle-Fenster öffnen → *JaaHu → composeApp → Tasks → compose desktop → **run***. JaaHu startet dann direkt als Fenster.
 
 ### Weg B – GitHub baut alles automatisch (ohne Einrichtung am PC)
@@ -128,7 +128,6 @@ composeApp/src/
   desktopMain/  PC-Start (Fenster), Dateiauswahl, Speicherort
 linux/install-bazzite.sh   Installation auf Bazzite
 .github/workflows/main.yml  automatischer Bau auf GitHub
-keystore/jaahu.jks         fester Signaturschlüssel (Passwort: jaahu-key-2026)
 ```
 
 ## Download & Updates (seit 0.2.2)

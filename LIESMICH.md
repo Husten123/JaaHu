@@ -1,4 +1,4 @@
-# JaaHu 0.4.0
+# JaaHu 0.5.0
 
 Eigenes E-Mail-Programm im Unified-Look für **Linux (Bazzite)** und **Android**, aus einem gemeinsamen Kotlin-Projekt (Compose Multiplatform).
 
@@ -15,6 +15,10 @@ Eigenes E-Mail-Programm im Unified-Look für **Linux (Bazzite)** und **Android**
 - **Vier Designs:** Hell, Dunkel, Warm, Nachtblau. Umschalten unter *Einstellungen*.
 - Holt alle 3 Minuten automatisch neue Mails, solange die App offen ist.
 - Passwörter werden **verschlüsselt nur auf dem Gerät** gespeichert (Android-Keystore bzw. Schlüsseldatei am PC).
+
+## Neu in 0.5.0
+
+- **Konten sichern:** Einstellungen → „Konten sichern“ → Exportieren speichert alle Konten (mit Passwörtern) und Einstellungen als `JaaHu-Konten.jaahu`, verschlüsselt mit einem selbst gewählten Passwort (AES-256-GCM). Importieren liest die Datei wieder ein – auch am PC bzw. auf einem anderen Gerät.
 
 ## Neu in 0.4.0
 

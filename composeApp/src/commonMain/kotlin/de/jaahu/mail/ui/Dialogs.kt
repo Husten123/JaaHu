@@ -331,6 +331,7 @@ fun SettingsDialog(state: AppState) {
             state.accountError = null
             state.showAddAccount = true
         }
+        BackupSection(state)
 
         if (state.platform.supportsUpdates) {
             Text("Updates", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = j.text)
@@ -351,7 +352,7 @@ fun SettingsDialog(state: AppState) {
 
         Spacer(Modifier.height(4.dp))
         Text(
-            "JaaHu 0.4.1 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
+            "JaaHu 0.5.0 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
             fontSize = 12.sp, color = j.muted,
         )
     }
@@ -465,6 +466,99 @@ private fun CrashReport(state: AppState) {
             SoftButton("Löschen", height = 36.dp) {
                 state.platform.clearCrash()
                 crash = null
+            }
+        }
+    }
+}
+
+/** Konten sichern: verschlüsselte Datei mit allen Konten, Passwörtern und Einstellungen. */
+@Composable
+private fun BackupSection(state: AppState) {
+    val j = LocalJ.current
+    // null = zu, "export" oder "import"
+    var mode by remember { mutableStateOf<String?>(null) }
+    var file by remember { mutableStateOf<ByteArray?>(null) }
+    var fileName by remember { mutableStateOf("") }
+    var pw by remember { mutableStateOf("") }
+    var pw2 by remember { mutableStateOf("") }
+    var show by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val pick = rememberAttachmentPicker { picked ->
+        picked.firstOrNull()?.let {
+            file = it.bytes
+            fileName = it.name
+            pw = ""
+            error = null
+            mode = "import"
+        }
+    }
+    fun close() {
+        mode = null; file = null; pw = ""; pw2 = ""; error = null; show = false
+    }
+
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(j.cardAlt).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Konten sichern", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = j.text)
+        Text(
+            "Speichert alle Konten mit Passwörtern und deine Einstellungen als Datei – verschlüsselt mit einem Passwort, das du selbst wählst. " +
+                "Damit richtest du JaaHu nach einer Neuinstallation oder auf einem anderen Gerät in Sekunden wieder ein.",
+            fontSize = 12.sp, lineHeight = 17.sp, color = j.muted,
+        )
+        when (mode) {
+            null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SoftButton("Exportieren", height = 36.dp) {
+                    if (state.accounts.isEmpty()) state.toast("Noch kein Konto eingerichtet") else { mode = "export"; error = null }
+                }
+                SoftButton("Importieren", height = 36.dp) { pick() }
+            }
+            else -> {
+                val export = mode == "export"
+                Text(
+                    if (export) "Passwort für die Sicherung wählen (mind. 8 Zeichen). Ohne dieses Passwort lässt sich die Datei nicht öffnen – gut merken!"
+                    else "Datei: $fileName – Passwort der Sicherung eingeben.",
+                    fontSize = 12.sp, lineHeight = 17.sp, color = j.text,
+                )
+                val visual = if (show) VisualTransformation.None else PasswordVisualTransformation()
+                OutlinedTextField(
+                    pw, { pw = it; error = null }, label = { Text("Passwort der Sicherung") }, singleLine = true,
+                    visualTransformation = visual,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    trailingIcon = {
+                        IconButton(onClick = { show = !show }) {
+                            Icon(if (show) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, contentDescription = "Passwort anzeigen")
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (export) {
+                    OutlinedTextField(
+                        pw2, { pw2 = it; error = null }, label = { Text("Passwort wiederholen") }, singleLine = true,
+                        visualTransformation = visual,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                error?.let { Text(it, fontSize = 12.sp, color = j.accentText) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                    TextButton(onClick = { close() }) { Text("Abbrechen", color = j.text) }
+                    if (export) {
+                        AccentButton("Sicherung speichern", height = 40.dp, enabled = !state.backupBusy && pw.length >= 8) {
+                            if (pw != pw2) {
+                                error = "Die Passwörter stimmen nicht überein."
+                            } else {
+                                state.exportAccounts(pw)
+                                close()
+                            }
+                        }
+                    } else {
+                        AccentButton(if (state.backupBusy) "Wird gelesen …" else "Einlesen", height = 40.dp, enabled = !state.backupBusy && pw.isNotEmpty()) {
+                            val bytes = file ?: return@AccentButton
+                            state.importAccounts(bytes, pw) { err -> if (err == null) close() else error = err }
+                        }
+                    }
+                }
             }
         }
     }

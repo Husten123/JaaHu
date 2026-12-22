@@ -15,6 +15,9 @@ import de.jaahu.mail.data.UPDATE_TOKEN_KEY
 import de.jaahu.mail.data.UpdateResult
 import de.jaahu.mail.data.forwardText
 import de.jaahu.mail.data.newId
+import de.jaahu.mail.data.BackupAccount
+import de.jaahu.mail.data.BackupCrypto
+import de.jaahu.mail.data.BackupData
 import de.jaahu.mail.data.quoteForReply
 import de.jaahu.mail.data.withPrefix
 import de.jaahu.mail.model.Account
@@ -32,6 +35,7 @@ import de.jaahu.mail.model.Settings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -723,6 +727,96 @@ class AppState(val platform: Platform) {
         }
     }
 
+    // ---------- Konten sichern ----------
+
+    var backupBusy by mutableStateOf(false)
+
+    private fun currentSettings() = Settings(
+        theme = theme, swipeLeft = swipeLeft.name, swipeRight = swipeRight.name, textScale = textScale,
+        notifications = notificationsOn, remoteImages = remoteImages, checkMinutes = checkMinutes, mailDark = mailDark,
+    )
+
+    /** Alle Konten (mit Passwörtern) und Einstellungen verschlüsselt als Datei speichern. */
+    fun exportAccounts(backupPassword: String) {
+        if (backupBusy) return
+        scope.launch {
+            backupBusy = true
+            try {
+                val data = BackupData(
+                    accounts = accounts.map { BackupAccount(it, password(it)) },
+                    settings = currentSettings(),
+                )
+                val bytes = withContext(Dispatchers.Default) { BackupCrypto.encrypt(json.encodeToString(data), backupPassword) }
+                val saved = platform.saveFile("JaaHu-Konten.jaahu", bytes)
+                snackbar.currentSnackbarData?.dismiss()
+                snackbar.showSnackbar("${accounts.size} Konto/Konten gesichert. ${saved.message}", duration = SnackbarDuration.Long)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                toast(e)
+            } finally {
+                backupBusy = false
+            }
+        }
+    }
+
+    /** Sicherung einlesen. Gibt eine Fehlermeldung zurück oder null bei Erfolg. */
+    fun importAccounts(file: ByteArray, backupPassword: String, onDone: (String?) -> Unit) {
+        if (backupBusy) return
+        scope.launch {
+            backupBusy = true
+            try {
+                val text = withContext(Dispatchers.Default) { BackupCrypto.decrypt(file, backupPassword) }
+                if (text == null) {
+                    onDone("Passwort falsch oder keine JaaHu-Sicherung.")
+                    return@launch
+                }
+                val data = json.decodeFromString<BackupData>(text)
+                var added = 0
+                var updated = 0
+                for (b in data.accounts) {
+                    val existing = accounts.firstOrNull { it.email.equals(b.account.email, true) }
+                    if (existing != null) {
+                        platform.storage.setSecret("pw_${existing.id}", b.password)
+                        updated++
+                    } else {
+                        val acc = if (accounts.any { it.id == b.account.id }) b.account.copy(id = newId()) else b.account
+                        platform.storage.setSecret("pw_${acc.id}", b.password)
+                        accounts.add(acc)
+                        added++
+                    }
+                }
+                data.settings?.let { st ->
+                    theme = st.theme
+                    swipeLeft = SwipeAction.entries.firstOrNull { it.name == st.swipeLeft } ?: swipeLeft
+                    swipeRight = SwipeAction.entries.firstOrNull { it.name == st.swipeRight } ?: swipeRight
+                    textScale = st.textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
+                    notificationsOn = st.notifications
+                    remoteImages = st.remoteImages
+                    checkMinutes = st.checkMinutes.takeIf { it in CHECK_CHOICES } ?: checkMinutes
+                    mailDark = st.mailDark
+                    saveSettings()
+                }
+                saveAccounts()
+                onDone(null)
+                toast(
+                    buildString {
+                        append("Sicherung eingelesen: ")
+                        append(if (added == 1) "1 Konto neu" else "$added Konten neu")
+                        if (updated > 0) append(", $updated aktualisiert")
+                    },
+                )
+                refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                onDone("Sicherung konnte nicht gelesen werden: ${e.message ?: "unbekannter Fehler"}")
+            } finally {
+                backupBusy = false
+            }
+        }
+    }
+
     fun removeAccount(id: String) {
         accounts.removeAll { it.id == id }
         tracker.forget(id)
@@ -790,11 +884,7 @@ class AppState(val platform: Platform) {
     }
 
     private fun saveSettings() {
-        val st = Settings(
-            theme = theme, swipeLeft = swipeLeft.name, swipeRight = swipeRight.name, textScale = textScale,
-            notifications = notificationsOn, remoteImages = remoteImages, checkMinutes = checkMinutes, mailDark = mailDark,
-        )
-        platform.storage.write(SETTINGS, json.encodeToString(st))
+        platform.storage.write(SETTINGS, json.encodeToString(currentSettings()))
     }
 
     // ---------- Gesten ----------

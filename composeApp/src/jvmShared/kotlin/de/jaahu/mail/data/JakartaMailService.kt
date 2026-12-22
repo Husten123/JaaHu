@@ -433,7 +433,7 @@ class JakartaMailService : MailService {
                 msg.setSubject(draft.subject, "UTF-8")
                 draft.inReplyTo?.let { msg.setHeader("In-Reply-To", it) }
                 draft.references?.let { msg.setHeader("References", it) }
-                msg.setHeader("X-Mailer", "JaaHu 0.4.0")
+                msg.setHeader("X-Mailer", "JaaHu 0.5.0")
                 if (draft.attachments.isEmpty()) {
                     msg.setText(draft.body, "UTF-8")
                 } else {

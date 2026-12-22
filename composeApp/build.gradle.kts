@@ -9,7 +9,7 @@ plugins {
     id("org.jetbrains.compose")
 }
 
-val appVersion = "0.4.1"
+val appVersion = "0.5.0"
 // Baunummer von GitHub (JAAHU_BUILD). Lokale Builds aus Android Studio bekommen eine kleine
 // versionCode, damit jede GitHub-Version als Update erkannt wird.
 val ciBuild: Int? = System.getenv("JAAHU_BUILD")?.toIntOrNull()

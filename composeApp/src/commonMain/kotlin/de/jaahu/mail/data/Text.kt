@@ -147,6 +147,8 @@ fun prepareHtml(html: String, inline: Map<String, ByteArray>, allowRemote: Boole
         }
         s = Regex("(?i)url\\(\\s*([\"']?)\\s*(https?:)?//").replace(s) { "url(${it.groupValues[1]}about:blank#" }
     }
+    // Eigene Viewport-Angaben der Mail entfernen (verhindern oft das Einpassen/Zoomen)
+    s = Regex("(?i)<meta[^>]+name\\s*=\\s*[\"']?viewport[^>]*>").replace(s, "")
     val head = "<meta charset=\"utf-8\">" +
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
         "<style>html,body{margin:0;padding:0;background:#ffffff;}" +

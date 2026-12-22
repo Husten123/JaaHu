@@ -74,7 +74,7 @@ actual fun HtmlView(html: String, allowRemote: Boolean, dark: Boolean, onLink: (
             factory = { ctx ->
                 // Die WebView dunkelt nur ab, wenn ihr Design dunkel ist.
                 val themed = if (dark) ContextThemeWrapper(ctx, android.R.style.Theme_Material_NoActionBar) else ctx
-                WebView(themed).apply {
+                FitWebView(themed).apply {
                     setBackgroundColor(if (dark) 0xFF1E1E1E.toInt() else android.graphics.Color.WHITE)
                     settings.javaScriptEnabled = false
                     settings.allowFileAccess = false
@@ -93,6 +93,10 @@ actual fun HtmlView(html: String, allowRemote: Boolean, dark: Boolean, onLink: (
                             link(request.url.toString())
                             return true
                         }
+
+                        override fun onPageFinished(view: WebView, url: String?) {
+                            (view as? FitWebView)?.fitSoon()
+                        }
                     }
                 }
             },
@@ -100,9 +104,49 @@ actual fun HtmlView(html: String, allowRemote: Boolean, dark: Boolean, onLink: (
                 view.settings.blockNetworkImage = !allowRemote
                 if (view.tag != shown) {
                     view.tag = shown
+                    (view as? FitWebView)?.newPage()
                     view.loadDataWithBaseURL(null, shown, "text/html", "utf-8", null)
                 }
             },
         )
+    }
+}
+
+/**
+ * WebView, die zu breite Mails (z. B. Newsletter mit 600 px fester Breite) nach dem Laden
+ * auf die Bildschirmbreite verkleinert. Danach kann man mit zwei Fingern wieder hineinzoomen.
+ */
+private class FitWebView(ctx: android.content.Context) : WebView(ctx) {
+    private var userZoomed = false
+    private var fitting = false
+
+    fun newPage() {
+        userZoomed = false
+    }
+
+    /** Mehrmals prüfen – Bilder und Tabellen werden oft erst nach und nach breiter. */
+    fun fitSoon() {
+        listOf(50L, 350L, 1000L, 2500L).forEach { postDelayed({ fit() }, it) }
+    }
+
+    private fun fit() {
+        if (userZoomed || width <= 0) return
+        val content = computeHorizontalScrollRange()
+        if (content > width + 4) {
+            fitting = true
+            zoomBy((width.toFloat() / content).coerceIn(0.05f, 1f))
+            scrollTo(0, scrollY)
+            fitting = false
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        super.onSizeChanged(w, h, ow, oh)
+        if (w != ow) fitSoon()
+    }
+
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.pointerCount > 1) userZoomed = true
+        return super.onTouchEvent(event)
     }
 }

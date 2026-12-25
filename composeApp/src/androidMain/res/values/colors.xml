@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="jaahu_red">#DC0103</color>
+    <color name="mail_blue">#071542</color>
 </resources>

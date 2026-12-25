@@ -9,7 +9,7 @@ plugins {
     id("org.jetbrains.compose")
 }
 
-val appVersion = "0.5.1"
+val appVersion = "0.6.0"
 // Baunummer von GitHub (JAAHU_BUILD). Lokale Builds aus Android Studio bekommen eine kleine
 // versionCode, damit jede GitHub-Version als Update erkannt wird.
 val ciBuild: Int? = System.getenv("JAAHU_BUILD")?.toIntOrNull()
@@ -129,7 +129,7 @@ compose.desktop {
             targetFormats(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
             packageName = "JaaHu"
             packageVersion = appVersion
-            description = "JaaHu – E-Mail für Gmail und Infomaniak"
+            description = "Mail – E-Mail für Gmail und Infomaniak"
             vendor = "JaaHu"
             includeAllModules = true
             linux {

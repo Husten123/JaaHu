@@ -54,7 +54,7 @@ mkdir -p "$(dirname "$DESKTOP")"
 cat > "$DESKTOP" <<DESK
 [Desktop Entry]
 Type=Application
-Name=JaaHu
+Name=Mail
 GenericName=E-Mail
 Comment=E-Mail für Gmail und Infomaniak
 Exec=$ZIEL/bin/JaaHu
@@ -78,4 +78,4 @@ for u in "$HIER/jaahu-update.sh" "$(dirname "$0")/jaahu-update.sh"; do
 done
 
 [[ -n "$TMP" ]] && rm -rf "$TMP"
-echo "Fertig! JaaHu findest du jetzt im Startmenü."
+echo "Fertig! Mail findest du jetzt im Startmenü."

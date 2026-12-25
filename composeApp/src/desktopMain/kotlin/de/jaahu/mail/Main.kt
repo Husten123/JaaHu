@@ -16,7 +16,7 @@ fun main() = application {
     val windowState = rememberWindowState(width = 1440.dp, height = 900.dp)
     Window(
         onCloseRequest = ::exitApplication,
-        title = "JaaHu",
+        title = "Mail",
         icon = painterResource(Res.drawable.jaahu_icon),
         state = windowState,
     ) {

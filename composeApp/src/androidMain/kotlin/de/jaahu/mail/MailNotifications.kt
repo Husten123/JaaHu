@@ -126,7 +126,7 @@ object MailNotifications {
 
         val notification = NotificationCompat.Builder(ctx, CHANNEL_MAIL)
             .setSmallIcon(R.drawable.ic_stat_mail)
-            .setColor(0xFFDC0103.toInt())
+            .setColor(0xFF1DE9D6.toInt())
             .setContentTitle(m.fromName)
             .setContentText(m.subject)
             .setSubText(account.label)
@@ -144,9 +144,9 @@ object MailNotifications {
 
         val summary = NotificationCompat.Builder(ctx, CHANNEL_MAIL)
             .setSmallIcon(R.drawable.ic_stat_mail)
-            .setColor(0xFFDC0103.toInt())
+            .setColor(0xFF1DE9D6.toInt())
             .setContentTitle("Neue Mails")
-            .setStyle(NotificationCompat.InboxStyle().setSummaryText("JaaHu"))
+            .setStyle(NotificationCompat.InboxStyle().setSummaryText("Mail"))
             .setGroup(GROUP)
             .setGroupSummary(true)
             .setAutoCancel(true)
@@ -170,7 +170,7 @@ object MailNotifications {
         if (!canPost(ctx)) return
         val n = NotificationCompat.Builder(ctx, CHANNEL_MAIL)
             .setSmallIcon(R.drawable.ic_stat_mail)
-            .setColor(0xFFDC0103.toInt())
+            .setColor(0xFF1DE9D6.toInt())
             .setContentTitle(text)
             .setGroup(GROUP)
             .setSilent(true)

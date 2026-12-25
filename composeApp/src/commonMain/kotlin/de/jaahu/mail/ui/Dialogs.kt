@@ -246,13 +246,13 @@ fun SettingsDialog(state: AppState) {
         Text("Allgemein", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = j.text)
         SwitchRow(
             "Benachrichtigungen bei neuen Mails",
-            if (state.wide) "Solange JaaHu geöffnet ist" else "Auch wenn JaaHu geschlossen ist",
+            if (state.wide) "Solange Mail geöffnet ist" else "Auch wenn Mail geschlossen ist",
             state.notificationsOn,
         ) { state.changeNotifications(it) }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Nach neuen Mails sehen", fontSize = 14.sp, color = j.text)
             Text(
-                if (state.wide) "So oft prüft JaaHu, solange es geöffnet ist."
+                if (state.wide) "So oft prüft Mail, solange es geöffnet ist."
                 else "Liegt das Handy still mit ausgeschaltetem Bildschirm, bremst Android auf etwa alle 10–15 Minuten – das schont den Akku.",
                 fontSize = 12.sp, color = j.muted,
             )
@@ -336,7 +336,7 @@ fun SettingsDialog(state: AppState) {
         if (state.platform.supportsUpdates) {
             Text("Updates", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = j.text)
             Text(
-                "JaaHu sucht beim Start und alle 6 Stunden selbst nach einer neuen Version.",
+                "Mail sucht beim Start und alle 6 Stunden selbst nach einer neuen Version.",
                 fontSize = 13.sp, color = j.muted,
             )
             if (state.platform.needsUpdateToken) {
@@ -352,7 +352,7 @@ fun SettingsDialog(state: AppState) {
 
         Spacer(Modifier.height(4.dp))
         Text(
-            "JaaHu 0.5.1 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
+            "Mail 0.6.0 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
             fontSize = 12.sp, color = j.muted,
         )
     }
@@ -376,7 +376,7 @@ private fun UpdateTokenField(state: AppState) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "Dafür braucht JaaHu einmal deinen GitHub-Zugangsschlüssel (beginnt mit github_pat_ oder ghp_) – denselben wie am PC.",
+            "Dafür braucht Mail einmal deinen GitHub-Zugangsschlüssel (beginnt mit github_pat_ oder ghp_) – denselben wie am PC.",
             fontSize = 13.sp, lineHeight = 19.sp, color = j.muted,
         )
         OutlinedTextField(
@@ -503,7 +503,7 @@ private fun BackupSection(state: AppState) {
         Text("Konten sichern", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = j.text)
         Text(
             "Speichert alle Konten mit Passwörtern und deine Einstellungen als Datei – verschlüsselt mit einem Passwort, das du selbst wählst. " +
-                "Damit richtest du JaaHu nach einer Neuinstallation oder auf einem anderen Gerät in Sekunden wieder ein.",
+                "Damit richtest du Mail nach einer Neuinstallation oder auf einem anderen Gerät in Sekunden wieder ein.",
             fontSize = 12.sp, lineHeight = 17.sp, color = j.muted,
         )
         when (mode) {

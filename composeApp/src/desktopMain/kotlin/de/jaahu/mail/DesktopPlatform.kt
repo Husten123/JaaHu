@@ -74,7 +74,7 @@ class DesktopPlatform : Platform {
 
     override val supportsUpdates: Boolean get() = updater.supported
 
-    override val updateHint: String = "JaaHu startet nach dem Update automatisch neu"
+    override val updateHint: String = "Mail startet nach dem Update automatisch neu"
 
     override suspend fun loadImage(url: String): ByteArray? = ImageFetcher.load(url)
 
@@ -92,7 +92,7 @@ class DesktopPlatform : Platform {
             "${mails.size} neue Mails" to mails.joinToString("\n") { "${it.from}: ${it.subject}" }
         }
         runCatching {
-            ProcessBuilder("notify-send", "-a", "JaaHu", "-i", "jaahu", "-c", "email.arrived", title, body)
+            ProcessBuilder("notify-send", "-a", "Mail", "-i", "jaahu", "-c", "email.arrived", title, body)
                 .redirectErrorStream(true)
                 .start()
         }

@@ -83,7 +83,7 @@ private fun Welcome(state: AppState) {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 AppIcon(96.dp)
-                Text("Willkommen bei JaaHu", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = j.text)
+                Text("Willkommen bei Mail", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = j.text)
                 Text(
                     "Richte dein erstes Konto ein – Gmail, Infomaniak oder ein anderes Postfach. Weitere Konten kannst du später jederzeit hinzufügen.",
                     fontSize = 15.sp, lineHeight = 22.sp, color = j.muted, textAlign = TextAlign.Center,

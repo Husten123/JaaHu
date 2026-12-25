@@ -111,7 +111,7 @@ private fun TabBar(state: AppState) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             AppIcon(26.dp, 7.dp)
-            Text("JaaHu", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = j.text)
+            Text("Mail", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = j.text)
         }
         Row(
             Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
@@ -133,7 +133,7 @@ private fun TabPill(state: AppState, tab: Tab) {
         is ComposeTab -> tab.compose.title
         else -> if (state.selection is Selection.Unified) "${state.selectionTitle} (alle Konten)" else "${state.selectionTitle} · ${state.selectionScope}"
     }
-    val fg = if (active) Color.White else j.text
+    val fg = if (active) j.onAccent else j.text
     Row(
         Modifier
             .height(36.dp)

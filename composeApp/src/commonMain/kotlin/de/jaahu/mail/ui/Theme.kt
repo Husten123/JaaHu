@@ -8,7 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-/** Farben der vier Design-Varianten aus dem Entwurf. */
+/** Farben der Design-Varianten. */
 data class JColors(
     val key: String,
     val title: String,
@@ -23,32 +23,32 @@ data class JColors(
     val accentText: Color,
     val soft: Color,
     val sel: Color,
+    /** Schrift/Symbole auf Akzentfarbe (Türkis braucht dunkle Schrift) */
+    val onAccent: Color = Color.White,
 )
 
 val Themes: List<JColors> = listOf(
+    // Blau mit türkisen Akzenten – passend zum App-Icon
+    JColors(
+        key = "blau", title = "Blau", dark = true,
+        surface = Color(0xFF071542), card = Color(0xFF0F2363), cardAlt = Color(0xFF16307A),
+        text = Color(0xFFEEF4FF), muted = Color(0xFFA6B6DE), line = Color(0xFF1E3A85),
+        accent = Color(0xFF1DE9D6), accentText = Color(0xFF4DF2E2), soft = Color(0xFF173079), sel = Color(0xFF1DE9D6),
+        onAccent = Color(0xFF04184A),
+    ),
     JColors(
         key = "hell", title = "Hell", dark = false,
-        surface = Color(0xFFE8E9F1), card = Color(0xFFFFFFFF), cardAlt = Color(0xFFF3F3F8),
-        text = Color(0xFF1C1D22), muted = Color(0xFF5C5E6C), line = Color(0xFFE4E5EC),
-        accent = Color(0xFFD32F2F), accentText = Color(0xFFC62828), soft = Color(0xFFE6E7EF), sel = Color(0xFF3B6FE0),
+        surface = Color(0xFFE6ECF8), card = Color(0xFFFFFFFF), cardAlt = Color(0xFFF1F5FC),
+        text = Color(0xFF0D1A3A), muted = Color(0xFF56627F), line = Color(0xFFDCE3F2),
+        accent = Color(0xFF14C9B8), accentText = Color(0xFF00796F), soft = Color(0xFFE1E8F5), sel = Color(0xFF14C9B8),
+        onAccent = Color(0xFF04184A),
     ),
     JColors(
         key = "dunkel", title = "Dunkel", dark = true,
         surface = Color(0xFF15161A), card = Color(0xFF212228), cardAlt = Color(0xFF2A2B32),
         text = Color(0xFFECEDF0), muted = Color(0xFFA2A4AD), line = Color(0xFF2E2F36),
-        accent = Color(0xFFD32F2F), accentText = Color(0xFFFF7B7B), soft = Color(0xFF2E2F37), sel = Color(0xFFD32F2F),
-    ),
-    JColors(
-        key = "warm", title = "Warm", dark = false,
-        surface = Color(0xFFEDE4D8), card = Color(0xFFFFFBF5), cardAlt = Color(0xFFF5EDE2),
-        text = Color(0xFF2A2420), muted = Color(0xFF6B5F55), line = Color(0xFFE8DECF),
-        accent = Color(0xFFB4532A), accentText = Color(0xFFA2481F), soft = Color(0xFFEFE6DA), sel = Color(0xFFB4532A),
-    ),
-    JColors(
-        key = "nacht", title = "Nachtblau", dark = true,
-        surface = Color(0xFF18202E), card = Color(0xFF222C3D), cardAlt = Color(0xFF2A3549),
-        text = Color(0xFFE8EDF5), muted = Color(0xFFA4AFC3), line = Color(0xFF313C52),
-        accent = Color(0xFF3B6BD6), accentText = Color(0xFF93B4FF), soft = Color(0xFF2D3850), sel = Color(0xFF3B6BD6),
+        accent = Color(0xFF1DE9D6), accentText = Color(0xFF4DF2E2), soft = Color(0xFF2E2F37), sel = Color(0xFF1DE9D6),
+        onAccent = Color(0xFF04184A),
     ),
 )
 
@@ -61,7 +61,7 @@ fun JaaHuTheme(key: String, content: @Composable () -> Unit) {
     val c = themeFor(key)
     val scheme = if (c.dark) {
         darkColorScheme(
-            primary = c.accent, onPrimary = Color.White, secondary = c.accent, onSecondary = Color.White,
+            primary = c.accent, onPrimary = c.onAccent, secondary = c.accent, onSecondary = c.onAccent,
             background = c.surface, onBackground = c.text, surface = c.card, onSurface = c.text,
             surfaceVariant = c.cardAlt, onSurfaceVariant = c.muted, outline = c.line, outlineVariant = c.line,
             surfaceContainer = c.card, surfaceContainerHigh = c.card, surfaceContainerHighest = c.cardAlt,
@@ -69,7 +69,7 @@ fun JaaHuTheme(key: String, content: @Composable () -> Unit) {
         )
     } else {
         lightColorScheme(
-            primary = c.accent, onPrimary = Color.White, secondary = c.accent, onSecondary = Color.White,
+            primary = c.accent, onPrimary = c.onAccent, secondary = c.accent, onSecondary = c.onAccent,
             background = c.surface, onBackground = c.text, surface = c.card, onSurface = c.text,
             surfaceVariant = c.cardAlt, onSurfaceVariant = c.muted, outline = c.line, outlineVariant = c.line,
             surfaceContainer = c.card, surfaceContainerHigh = c.card, surfaceContainerHighest = c.cardAlt,

@@ -46,7 +46,7 @@ import org.jetbrains.compose.resources.painterResource
 fun AppIcon(size: Dp, corner: Dp = size * 0.22f) {
     Image(
         painter = painterResource(Res.drawable.jaahu_icon),
-        contentDescription = "JaaHu",
+        contentDescription = "Mail",
         modifier = Modifier.size(size).clip(RoundedCornerShape(corner)),
     )
 }
@@ -116,11 +116,11 @@ fun AccentButton(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
         if (busy) {
-            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+            CircularProgressIndicator(color = j.onAccent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
         } else if (icon != null) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Icon(icon, contentDescription = null, tint = j.onAccent, modifier = Modifier.size(18.dp))
         }
-        Text(text, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Text(text, color = j.onAccent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
     }
 }
 

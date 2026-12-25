@@ -126,7 +126,7 @@ class AndroidUpdater(private val ctx: Context, private val storage: Storage) {
             val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             ctx.startActivity(intent)
-            throw MailError("Bitte erlaube JaaHu, Apps zu installieren, und tippe dann noch einmal auf „Jetzt aktualisieren“.")
+            throw MailError("Bitte erlaube Mail, Apps zu installieren, und tippe dann noch einmal auf „Jetzt aktualisieren“.")
         }
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.updates", apk)
         val intent = Intent(Intent.ACTION_VIEW)

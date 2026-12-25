@@ -125,7 +125,7 @@ class AppState(val platform: Platform) {
     // Zustand
     var loaded by mutableStateOf(false)
         private set
-    var theme by mutableStateOf("hell")
+    var theme by mutableStateOf("blau")
         private set
     var swipeLeft by mutableStateOf(SwipeAction.ARCHIVE)
         private set
@@ -199,7 +199,9 @@ class AppState(val platform: Platform) {
         started = true
         platform.storage.read(SETTINGS)?.let { text ->
             runCatching { json.decodeFromString<Settings>(text) }.getOrNull()?.let { st ->
-                theme = st.theme
+                // Einmalig auf das neue blaue Design umstellen
+                theme = if (st.designVersion < 2) "blau" else st.theme
+                if (st.designVersion < 2) migrateDesign = true
                 swipeLeft = SwipeAction.entries.firstOrNull { it.name == st.swipeLeft } ?: SwipeAction.ARCHIVE
                 swipeRight = SwipeAction.entries.firstOrNull { it.name == st.swipeRight } ?: SwipeAction.NONE
                 textScale = st.textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
@@ -209,6 +211,7 @@ class AppState(val platform: Platform) {
                 mailDark = st.mailDark
             }
         }
+        if (migrateDesign) saveSettings()
         platform.storage.read(ACCOUNTS)?.let { text ->
             runCatching { json.decodeFromString<List<Account>>(text) }.getOrNull()?.let { accounts.addAll(it) }
         }
@@ -264,7 +267,7 @@ class AppState(val platform: Platform) {
                     updateDismissed = false
                     if (manual) snackbar.currentSnackbarData?.dismiss()
                 }
-                UpdateResult.UpToDate -> if (manual) toast("JaaHu ist auf dem neuesten Stand.")
+                UpdateResult.UpToDate -> if (manual) toast("Mail ist auf dem neuesten Stand.")
                 UpdateResult.NotSupported -> if (manual) toast("Automatische Updates gibt es nur in der installierten PC-Version.")
                 is UpdateResult.Failed -> if (manual) toast(result.message)
             }
@@ -734,7 +737,10 @@ class AppState(val platform: Platform) {
     private fun currentSettings() = Settings(
         theme = theme, swipeLeft = swipeLeft.name, swipeRight = swipeRight.name, textScale = textScale,
         notifications = notificationsOn, remoteImages = remoteImages, checkMinutes = checkMinutes, mailDark = mailDark,
+        designVersion = 2,
     )
+
+    private var migrateDesign = false
 
     /** Alle Konten (mit Passwörtern) und Einstellungen verschlüsselt als Datei speichern. */
     fun exportAccounts(backupPassword: String) {
@@ -787,7 +793,7 @@ class AppState(val platform: Platform) {
                     }
                 }
                 data.settings?.let { st ->
-                    theme = st.theme
+                    theme = if (st.designVersion < 2) "blau" else st.theme
                     swipeLeft = SwipeAction.entries.firstOrNull { it.name == st.swipeLeft } ?: swipeLeft
                     swipeRight = SwipeAction.entries.firstOrNull { it.name == st.swipeRight } ?: swipeRight
                     textScale = st.textScale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)

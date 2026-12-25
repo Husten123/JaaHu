@@ -155,7 +155,7 @@ private fun PhoneInbox(state: AppState, openDrawer: () -> Unit) {
                 ) {
                     Text(state.selectionTitle, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = j.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "JaaHu · ${state.selectionScope} · ${state.totalUnread} ungelesen",
+                        "Mail · ${state.selectionScope} · ${state.totalUnread} ungelesen",
                         fontSize = 12.sp, color = j.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -233,8 +233,8 @@ private fun PhoneInbox(state: AppState, openDrawer: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Outlined.Edit, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-            Text("Schreiben", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Icon(Icons.Outlined.Edit, contentDescription = null, tint = j.onAccent, modifier = Modifier.size(18.dp))
+            Text("Schreiben", color = j.onAccent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 

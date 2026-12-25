@@ -143,7 +143,7 @@ private fun MailRowDesktop(
     onDoubleClick: () -> Unit,
 ) {
     val j = LocalJ.current
-    val fg = if (selected) Color.White else j.text
+    val fg = if (selected) j.onAccent else j.text
     val weight = if (m.seen) FontWeight.Normal else FontWeight.Bold
     Row(
         Modifier
@@ -158,7 +158,7 @@ private fun MailRowDesktop(
     ) {
         Box(
             Modifier.size(7.dp).clip(CircleShape)
-                .background(if (m.seen) Color.Transparent else if (selected) Color.White else j.accentText),
+                .background(if (m.seen) Color.Transparent else if (selected) j.onAccent else j.accentText),
         )
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -167,7 +167,7 @@ private fun MailRowDesktop(
                     fontSize = 13.sp, fontWeight = weight, color = fg,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
-                if (m.flagged) Icon(Icons.Filled.Flag, contentDescription = "Markiert", tint = if (selected) Color.White else FlagColor, modifier = Modifier.size(14.dp))
+                if (m.flagged) Icon(Icons.Filled.Flag, contentDescription = "Markiert", tint = if (selected) j.onAccent else FlagColor, modifier = Modifier.size(14.dp))
                 if (m.hasAttachments) Icon(Icons.Outlined.AttachFile, contentDescription = "Anhang", tint = fg.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
                 Text(formatListDate(m.date), fontSize = 12.sp, color = fg.copy(alpha = 0.8f))
             }

@@ -1,4 +1,4 @@
-# JaaHu 0.5.0
+# Mail (JaaHu) 0.6.0
 
 Eigenes E-Mail-Programm im Unified-Look für **Linux (Bazzite)** und **Android**, aus einem gemeinsamen Kotlin-Projekt (Compose Multiplatform).
 
@@ -15,6 +15,12 @@ Eigenes E-Mail-Programm im Unified-Look für **Linux (Bazzite)** und **Android**
 - **Vier Designs:** Hell, Dunkel, Warm, Nachtblau. Umschalten unter *Einstellungen*.
 - Holt alle 3 Minuten automatisch neue Mails, solange die App offen ist.
 - Passwörter werden **verschlüsselt nur auf dem Gerät** gespeichert (Android-Keystore bzw. Schlüsseldatei am PC).
+
+## Neu in 0.6.0
+
+- Neuer Name **„Mail“** und neues App-Icon (weißer Brief mit türkisem Papierflieger)
+- Neues Design **Blau** mit türkisen Akzenten (Standard); Hell und Dunkel ebenfalls mit Türkis. Warm und Nachtblau entfallen.
+- Technisch bleibt alles beim Alten (Paketname, Ordner, Updates), Konten bleiben erhalten.
 
 ## Neu in 0.5.0
 

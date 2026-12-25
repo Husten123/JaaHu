@@ -33,7 +33,9 @@ data class Account(
 
 @Serializable
 data class Settings(
-    val theme: String = "hell",
+    val theme: String = "blau",
+    /** 2 = neues blaues Design (bei älteren Einstellungen einmalig umstellen) */
+    val designVersion: Int = 0,
     val swipeLeft: String = "ARCHIVE",
     val swipeRight: String = "NONE",
     val textScale: Float = 1f,

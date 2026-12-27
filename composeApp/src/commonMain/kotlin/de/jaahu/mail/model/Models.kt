@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 enum class Provider(val label: String) {
     GMAIL("Gmail"),
     INFOMANIAK("Infomaniak"),
+    WEBDE("web.de"),
     OTHER("Andere"),
 }
 

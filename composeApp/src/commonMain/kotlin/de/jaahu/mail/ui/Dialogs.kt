@@ -1,5 +1,6 @@
 package de.jaahu.mail.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -119,7 +120,7 @@ fun AccountDialog(state: AppState) {
             Text("Konto hinzufügen", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = j.text, modifier = Modifier.weight(1f))
             ToolIcon(Icons.Outlined.Close, "Schließen", enabled = !state.accountBusy) { state.showAddAccount = false }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Provider.entries.forEach { p ->
                 Pill(p.label, provider == p, height = 34.dp, fontSize = 14, strongActive = true) { provider = p }
             }
@@ -128,6 +129,7 @@ fun AccountDialog(state: AppState) {
             when (provider) {
                 Provider.GMAIL -> "Gmail braucht ein App-Passwort: Google-Konto → Sicherheit → „Bestätigung in zwei Schritten“ einschalten → „App-Passwörter“ → neues Passwort erstellen (16 Zeichen). Dein normales Google-Passwort funktioniert hier nicht."
                 Provider.INFOMANIAK -> "Benutzername ist deine vollständige E-Mail-Adresse. Als Passwort nimmst du das Passwort deiner E-Mail-Adresse – bzw. ein Passwort, das du im Infomaniak-Kundenbereich für Mail-Apps erzeugt hast."
+                Provider.WEBDE -> "Benutzername ist deine vollständige web.de-Adresse, dazu dein web.de-Passwort. Wichtig: Einmal auf web.de den Abruf erlauben – oben rechts auf deine Initialen → E-Mail-Einstellungen → POP3/IMAP → „E-Mails über externe Programme abrufen und versenden“ einschalten und speichern."
                 Provider.OTHER -> "Trage die IMAP- und SMTP-Daten deines Anbieters ein. IMAP läuft meist über Port 993, SMTP über 465 (SSL/TLS) oder 587 (STARTTLS)."
             },
         )
@@ -352,7 +354,7 @@ fun SettingsDialog(state: AppState) {
 
         Spacer(Modifier.height(4.dp))
         Text(
-            "Mail 0.6.0 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
+            "Mail 0.6.1 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
             fontSize = 12.sp, color = j.muted,
         )
     }

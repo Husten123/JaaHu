@@ -97,6 +97,7 @@ expect fun newId(): String
 object Presets {
     const val GMAIL_COLOR = 0xFF4A8BEA
     const val INFOMANIAK_COLOR = 0xFF2FA57D
+    const val WEBDE_COLOR = 0xFFF2C200
     private val otherColors = listOf(0xFFE0A030, 0xFF9B6BD6, 0xFFE06C8C, 0xFF3FB6C6)
 
     fun build(
@@ -124,6 +125,12 @@ object Presets {
                 provider = provider, imapHost = "mail.infomaniak.com", imapPort = 993,
                 smtpHost = "mail.infomaniak.com", smtpPort = 587, smtpSecurity = Security.STARTTLS,
                 username = mail, color = INFOMANIAK_COLOR,
+            )
+            Provider.WEBDE -> Account(
+                id = newId(), label = label.ifBlank { "web.de" }, displayName = displayName.trim(), email = mail,
+                provider = provider, imapHost = "imap.web.de", imapPort = 993,
+                smtpHost = "smtp.web.de", smtpPort = 587, smtpSecurity = Security.STARTTLS,
+                username = mail, color = WEBDE_COLOR,
             )
             Provider.OTHER -> Account(
                 id = newId(), label = label.ifBlank { mail.substringAfter('@') }, displayName = displayName.trim(),

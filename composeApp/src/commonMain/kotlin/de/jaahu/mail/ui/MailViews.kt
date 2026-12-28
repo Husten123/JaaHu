@@ -1,5 +1,7 @@
 package de.jaahu.mail.ui
 
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -329,17 +331,25 @@ fun MailReader(
         }
         val darkWanted = darkPossible && ref !in state.originalShown
         Column(modifier) {
-            header()
-            if (detail.attachments.isNotEmpty() || (hasRemote && !allowRemote) || darkPossible) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Box(Modifier.weight(1f)) { header() }
+                if (darkPossible) {
+                    // Kleines Symbol statt eigener Zeile: hell (Original) ↔ dunkel
+                    Box(Modifier.padding(top = if (compact) 6.dp else 14.dp, end = if (compact) 8.dp else 16.dp)) {
+                        ToolIcon(
+                            if (darkWanted) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                            if (darkWanted) "Original anzeigen" else "Dunkel anzeigen",
+                        ) {
+                            if (ref in state.originalShown) state.originalShown.remove(ref) else state.originalShown.add(ref)
+                        }
+                    }
+                }
+            }
+            if (detail.attachments.isNotEmpty() || (hasRemote && !allowRemote)) {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = hPad).padding(bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (darkPossible) {
-                        SoftButton(if (darkWanted) "Original anzeigen" else "Dunkel anzeigen", height = 36.dp) {
-                            if (ref in state.originalShown) state.originalShown.remove(ref) else state.originalShown.add(ref)
-                        }
-                    }
                     if (hasRemote && !allowRemote) {
                         SoftButton("Externe Bilder anzeigen", height = 36.dp) { state.remoteAllowed.add(ref) }
                     }

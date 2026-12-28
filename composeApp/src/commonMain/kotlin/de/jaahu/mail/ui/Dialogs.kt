@@ -354,7 +354,7 @@ fun SettingsDialog(state: AppState) {
 
         Spacer(Modifier.height(4.dp))
         Text(
-            "Mail 0.6.1 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
+            "Mail 0.6.2 · Passwörter werden verschlüsselt nur auf diesem Gerät gespeichert.",
             fontSize = 12.sp, color = j.muted,
         )
     }

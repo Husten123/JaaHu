@@ -54,7 +54,7 @@ mkdir -p "$(dirname "$DESKTOP")"
 cat > "$DESKTOP" <<DESK
 [Desktop Entry]
 Type=Application
-Name=Mail
+Name=JaaHu Mail
 GenericName=E-Mail
 Comment=E-Mail für Gmail und Infomaniak
 Exec=$ZIEL/bin/JaaHu
